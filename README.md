@@ -1,34 +1,33 @@
 # AquaCulture Platform
 
-A multi-tenant aquaculture farm management and fish harvest marketplace.
+A multi-tenant aquaculture farm management platform and fish harvest marketplace.
 
-## Project Vision
+## Structure
+- `apps/web`: React + Vite public website and future authenticated workspaces.
+- `apps/api`: Express API and server-side Supabase integration.
+- `supabase/migrations`: version-controlled PostgreSQL schema and RLS.
+- `docs`: architecture, permissions and workflows.
 
-AquaCulture is a shared platform that allows multiple independent fish farms to manage their operations while connecting with customers through a public fish harvest marketplace.
+## Requirements
+Node.js 22.18+ and npm 10+.
 
-## Main Components
+## Local setup
+```powershell
+npm install --prefix apps/api
+npm install --prefix apps/web
+Copy-Item apps/api/.env.example apps/api/.env
+npm run dev:api
+# In another terminal:
+npm run dev:web
+```
 
-- Public Website
-- Platform Administration
-- Farm Management
-- User and Permission Management
-- Aquaculture Operations
-- Custom Form Builder
-- Harvest Management
-- Fish Marketplace
-- Customer Orders
+Configure `apps/api/.env` with the Supabase URL, publishable key and server-only secret key. Never put a Supabase secret/service-role key in browser code or commit an environment file.
 
-## Technology Stack
+Web: http://localhost:5173  
+API: http://localhost:5000  
+Health: http://localhost:5000/api/v1/health/live
 
-- JavaScript
-- React
-- Vite
-- Bootstrap 5
-- Node.js
-- Express
-- Supabase PostgreSQL
-- Supabase Authentication
+Apply migrations only to the dedicated AquaCulture Supabase project after reviewing the SQL and confirming the target project.
 
-## Development Status
-
-Initial project setup.
+## Milestone status
+This foundation includes public application intake, tenant/membership tables, initial RLS, API health/authentication foundation and public website. Farm operations, administrator review tools, payment verification, owner provisioning, marketplace ordering and production deployment remain subsequent milestones.
