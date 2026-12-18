@@ -93,7 +93,7 @@ router.post('/applications/:applicationId/approve',async(req,res,next)=>{
  const id=idSchema.safeParse(req.params.applicationId);
  const body=z.object({ownerEmail:z.email().max(254)}).strict().safeParse(req.body);
  if(!id.success||!body.success)return res.status(400).json({success:false,message:'A valid owner email is required'});
- let invitedUserId;
+ let invitedUserId,provisioned=false;
  try{
   const client=getAdminSupabase();
   const {data:application,error:readError}=await client.from('farm_applications')
@@ -110,13 +110,14 @@ router.post('/applications/:applicationId/approve',async(req,res,next)=>{
    target_application_id:id.data,target_owner_user_id:invitedUserId,target_slug:slug
   });
   if(provisionError)throw provisionError;
+  provisioned=true;
   await client.from('audit_logs').insert({
    actor_user_id:req.auth.user.id, farm_id:farmId,action:'FARM_PROVISIONED',
    entity_type:'farm_application',entity_id:id.data,metadata:{owner_email:body.data.ownerEmail}
   });
   return res.status(201).json({success:true,message:'Farm and owner membership created. The owner invitation has been sent.',farmId,ownerUserId:invitedUserId});
  }catch(error){
-  if(invitedUserId){
+  if(invitedUserId&&!provisioned){
    try{await getAdminSupabase().auth.admin.deleteUser(invitedUserId);}catch(cleanupError){console.error('Invitation cleanup failed:',cleanupError.message);}
   }
   return next(error);
