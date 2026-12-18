@@ -1,0 +1,104 @@
+# AquaCulture Platform manual verification runbook
+
+This runbook is for the first local verification pass. It does not require deploying the application or applying migrations.
+
+## 1. Synchronize and install
+
+On Windows PowerShell:
+
+```powershell
+cd C:\Users\kebba\Desktop\AquaCulture-Platform
+git status --short
+git fetch origin
+git switch feat/platform-foundation
+git pull --ff-only origin feat/platform-foundation
+npm install --prefix apps/api
+npm install --prefix apps/web
+```
+
+Do not pop the old setup stash. Keep it as a backup until the new branch has been manually accepted.
+
+## 2. Automated checks
+
+```powershell
+npm test --prefix apps/api
+npm run lint --prefix apps/web
+npm run build --prefix apps/web
+```
+
+Expected: all API tests pass, ESLint reports no errors, and Vite creates `apps/web/dist`.
+
+## 3. Public website
+
+Start the frontend:
+
+```powershell
+npm run dev --prefix apps/web
+```
+
+Open the local Vite URL printed in the terminal (normally `http://localhost:5173`).
+
+Verify:
+- Landing page renders without a blank screen or console errors.
+- Navigation links move to Platform, How it works, and Farm registration.
+- Layout remains usable at desktop and narrow/mobile widths.
+- Required application fields prevent an empty submission.
+- Optional farm description can be left blank.
+- Submitting without the API running displays a useful error rather than crashing.
+- The page clearly states that an application does not grant dashboard access.
+
+## 4. API health and validation (no database migration required)
+
+In a second PowerShell window:
+
+```powershell
+cd C:\Users\kebba\Desktop\AquaCulture-Platform\apps\api
+npm run dev
+```
+
+In a third PowerShell window:
+
+```powershell
+Invoke-RestMethod http://localhost:5000/api/v1/health/live
+Invoke-RestMethod http://localhost:5000/api/v1/health/ready
+```
+
+Verify unknown routes return 404 and protected admin routes return 401 without a bearer token:
+
+```powershell
+try { Invoke-RestMethod http://localhost:5000/api/v1/admin/applications } catch { $_.Exception.Response.StatusCode.value__ }
+```
+
+## 5. Supabase-backed tests (requires a separate approval step)
+
+The application and administrator workflows depend on the dedicated Supabase project:
+- Project: `YunusaBah_AquaCulture_Platform`
+- Project ref: `mmlvgqdfbvkwynyumxeo`
+
+The three SQL migrations are not applied yet. Therefore, do not expect application submission, payment records, or farm provisioning to work against Supabase until the migrations have been reviewed and explicitly applied to this project.
+
+Before starting the Supabase-backed phase:
+- Set `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `SUPABASE_SECRET_KEY` in `apps/api/.env`.
+- Keep the secret key server-side; never add it to Vite variables, commit it, or paste it into chat.
+- Provision a platform administrator through a trusted operator using Supabase Auth `app_metadata.platform_role=PLATFORM_ADMIN`. Never use user-editable metadata for this claim.
+- Apply migrations in order only after confirming the target project and authorizing the database change.
+
+Then test the complete workflow using test data:
+1. Submit a farm application from the public page.
+2. Confirm it appears in the administrator application list.
+3. Move it from PENDING to AWAITING_PAYMENT.
+4. Record a manual payment reference.
+5. Retrieve the payment record through the protected administrator payment-list endpoint.
+6. Independently verify the payment outside the application, then mark it VERIFIED.
+7. Approve the application with the intended owner email.
+8. Confirm the owner invitation is sent and the farm plus sole OWNER membership are created.
+9. Confirm the application is APPROVED.
+10. Confirm an ordinary authenticated user cannot call administrator endpoints.
+11. Confirm an owner cannot change farm status, slug, or application association through the farm-profile update grant.
+12. Confirm each user can belong to only one farm and each farm has exactly one owner.
+
+Use test identities and non-production payment references only. Do not test by sending real money.
+
+## Known scope boundary
+
+This milestone implements the public application intake and administrator API for reviewed onboarding. It does not yet deliver the full farm operations dashboard (ponds, stocking, feeding, water quality, mortality, harvest, inventory, finance, tasks) or the customer marketplace checkout. Those are subsequent modules after this foundation has passed manual verification.
