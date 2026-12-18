@@ -119,7 +119,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path=''
-as $
+as $$
 declare
  affected_farm_id uuid;
  affected_ids uuid[] := array[]::uuid[];
@@ -140,7 +140,7 @@ begin
  end loop;
  return null;
 end;
-$;
+$$;
 revoke all on function private.enforce_exactly_one_farm_owner() from public,anon,authenticated,service_role;
 create constraint trigger farms_require_one_owner
 after insert or update or delete on public.farms
