@@ -1,6 +1,6 @@
 # AquaCulture Platform manual verification runbook
 
-This runbook is for the first local verification pass. It does not require deploying the application or applying migrations.
+The dedicated Supabase database foundation has been applied. This runbook covers local checks and the next safe end-to-end test pass.
 
 ## 1. Synchronize and install
 
@@ -16,7 +16,7 @@ npm install --prefix apps/api
 npm install --prefix apps/web
 ```
 
-Do not pop the old setup stash. Keep it as a backup until the new branch has been manually accepted.
+Do not pop the old setup stash. Keep it as a backup until the new branch has been manually accepted. If GitHub is temporarily unreachable, do not reset or overwrite local changes; retry fetch when the connection is restored.
 
 ## 2. Automated checks
 
@@ -47,7 +47,7 @@ Verify:
 - Submitting without the API running displays a useful error rather than crashing.
 - The page clearly states that an application does not grant dashboard access.
 
-## 4. API health and validation (no database migration required)
+## 4. API health and validation
 
 In a second PowerShell window:
 
@@ -69,21 +69,23 @@ Verify unknown routes return 404 and protected admin routes return 401 without a
 try { Invoke-RestMethod http://localhost:5000/api/v1/admin/applications } catch { $_.Exception.Response.StatusCode.value__ }
 ```
 
-## 5. Supabase-backed tests (requires a separate approval step)
+## 5. Supabase foundation verification
 
-The application and administrator workflows depend on the dedicated Supabase project:
-- Project: `YunusaBah_AquaCulture_Platform`
-- Project ref: `mmlvgqdfbvkwynyumxeo`
+The target is the dedicated project `YunusaBah_AquaCulture_Platform`, ref `mmlvgqdfbvkwynyumxeo`. Migrations 001–005 are applied. Verification confirmed:
+- All six expected public tables exist: `farm_applications`, `farms`, `farm_memberships`, `ponds`, `audit_logs`, and `application_payments`.
+- RLS is enabled on all six tables.
+- The five foreign-key support indexes from migration 004 exist.
+- The Supabase `ensure_rls` event trigger remains enabled, while direct EXECUTE access to its SECURITY DEFINER function is denied to `anon` and `authenticated`.
+- Supabase security checks reported no warning-or-higher security findings after migration 005.
 
-The three SQL migrations are not applied yet. Therefore, do not expect application submission, payment records, or farm provisioning to work against Supabase until the migrations have been reviewed and explicitly applied to this project.
+No farm/application/payment test data has been created yet.
 
-Before starting the Supabase-backed phase:
-- Set `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `SUPABASE_SECRET_KEY` in `apps/api/.env`.
-- Keep the secret key server-side; never add it to Vite variables, commit it, or paste it into chat.
+Before end-to-end onboarding tests:
+- Keep `SUPABASE_SECRET_KEY` (or service-role key) server-side only; never add it to Vite variables, commit it, or paste it into chat.
 - Provision a platform administrator through a trusted operator using Supabase Auth `app_metadata.platform_role=PLATFORM_ADMIN`. Never use user-editable metadata for this claim.
-- Apply migrations in order only after confirming the target project and authorizing the database change.
+- Use dedicated test identities and non-production payment references only. Do not send real money.
 
-Then test the complete workflow using test data:
+Then test the complete workflow:
 1. Submit a farm application from the public page.
 2. Confirm it appears in the administrator application list.
 3. Move it from PENDING to AWAITING_PAYMENT.
@@ -97,8 +99,6 @@ Then test the complete workflow using test data:
 11. Confirm an owner cannot change farm status, slug, or application association through the farm-profile update grant.
 12. Confirm each user can belong to only one farm and each farm has exactly one owner.
 
-Use test identities and non-production payment references only. Do not test by sending real money.
-
 ## Known scope boundary
 
-This milestone implements the public application intake and administrator API for reviewed onboarding. It does not yet deliver the full farm operations dashboard (ponds, stocking, feeding, water quality, mortality, harvest, inventory, finance, tasks) or the customer marketplace checkout. Those are subsequent modules after this foundation has passed manual verification.
+This milestone delivers the public farm application intake, manual payment review/provisioning API foundation, and database tenant foundation. It does not yet deliver the full farm operations dashboard (ponds, stocking, feeding, water quality, mortality, harvest, inventory, finance, tasks) or the customer marketplace checkout. Those are later modules after this foundation passes local and end-to-end manual verification.
