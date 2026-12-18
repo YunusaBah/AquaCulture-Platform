@@ -173,6 +173,8 @@ create policy farms_admin_all on public.farms for all to authenticated
 using(private.is_platform_admin()) with check(private.is_platform_admin());
 create policy farms_member_read on public.farms for select to authenticated
 using(private.is_active_farm_member(id));
+create policy farms_owner_update on public.farms for update to authenticated
+using(private.is_active_farm_owner(id)) with check(private.is_active_farm_owner(id));
 
 create policy memberships_admin_all on public.farm_memberships for all to authenticated
 using(private.is_platform_admin()) with check(private.is_platform_admin());
@@ -195,6 +197,7 @@ create policy audit_logs_owner_read on public.audit_logs for select to authentic
 using(farm_id is not null and private.is_active_farm_owner(farm_id));
 
 grant select on public.farms,public.farm_memberships,public.ponds,public.audit_logs to authenticated;
+grant update on public.farms to authenticated;
 grant insert,update,delete on public.ponds,public.farm_memberships to authenticated;
 grant all on public.farms,public.farm_memberships,public.ponds,public.audit_logs to service_role;
 commit;
