@@ -9,6 +9,7 @@ Base path: `/api/v1/admin`
 | GET | `/applications?status=PENDING` | List up to 100 applications, optionally filtered by status |
 | PATCH | `/applications/:applicationId/status` | Move an application through an allowed review transition |
 | POST | `/applications/:applicationId/payments` | Record a manually received payment reference |
+| GET | `/applications/:applicationId/payments` | List private payment records and evidence for administrator review |
 | PATCH | `/applications/:applicationId/payments/:paymentId/review` | Mark a submitted payment VERIFIED or REJECTED |
 | POST | `/applications/:applicationId/approve` | Invite the owner and atomically provision the farm tenant |
 
@@ -16,6 +17,7 @@ Base path: `/api/v1/admin`
 
 - A public application never creates an auth account, farm, membership, or dashboard session.
 - Payment records are separate from operational farm finance.
+- Payment evidence is returned only by an authenticated platform-admin endpoint.
 - The approval RPC refuses applications outside PAYMENT_REVIEW and requires at least one VERIFIED payment.
 - The database RPC creates the farm and its OWNER membership in one database transaction.
 - A deferred database constraint enforces exactly one owner membership at commit.
