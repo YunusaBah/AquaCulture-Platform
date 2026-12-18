@@ -1,6 +1,6 @@
 const {createUserSupabase}=require('../config/supabase');
 async function requireAuth(req,res,next){
- const match=(req.get('authorization')||'').match(/^Bearer\\s+(.+)$/i);
+ const match=(req.get('authorization')||'').match(/^Bearer\s+(.+)$/i);
  if(!match)return res.status(401).json({success:false,message:'Authentication required'});
  try{
   const supabase=createUserSupabase(match[1]);
