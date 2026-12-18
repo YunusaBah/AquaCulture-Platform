@@ -50,7 +50,7 @@ create table public.farm_memberships (
  created_at timestamptz not null default now(),
  updated_at timestamptz not null default now()
 );
--- A user belongs to one farm; at most one OWNER membership exists per farm.
+-- A user belongs to one farm; the deferred trigger below enforces exactly one owner per farm.
 create unique index farm_memberships_one_owner_per_farm on public.farm_memberships(farm_id) where role='OWNER';
 
 create table public.ponds (
@@ -96,22 +96,60 @@ create function private.is_active_farm_member(target_farm_id uuid)
 returns boolean language sql stable security definer set search_path=''
 as $$
  select auth.uid() is not null and exists(
-  select 1 from public.farm_memberships m
-  where m.farm_id=target_farm_id and m.user_id=auth.uid() and m.is_active
+  select 1 from public.farm_memberships m join public.farms f on f.id=m.farm_id
+  where m.farm_id=target_farm_id and m.user_id=auth.uid() and m.is_active and f.status='ACTIVE'
  );
 $$;
 create function private.is_active_farm_owner(target_farm_id uuid)
 returns boolean language sql stable security definer set search_path=''
 as $$
  select auth.uid() is not null and exists(
-  select 1 from public.farm_memberships m
-  where m.farm_id=target_farm_id and m.user_id=auth.uid() and m.role='OWNER' and m.is_active
+  select 1 from public.farm_memberships m join public.farms f on f.id=m.farm_id
+  where m.farm_id=target_farm_id and m.user_id=auth.uid() and m.role='OWNER' and m.is_active and f.status='ACTIVE'
  );
 $$;
 revoke all on function private.is_active_farm_member(uuid) from public,anon;
 revoke all on function private.is_active_farm_owner(uuid) from public,anon;
 grant execute on function private.is_active_farm_member(uuid) to authenticated;
 grant execute on function private.is_active_farm_owner(uuid) to authenticated;
+
+-- Deferred invariant: a farm and its owner membership must be created in one transaction.
+create function private.enforce_exactly_one_farm_owner()
+returns trigger
+language plpgsql
+security definer
+set search_path=''
+as $
+declare
+ affected_farm_id uuid;
+ affected_ids uuid[] := array[]::uuid[];
+begin
+ if tg_table_name='farms' then
+  if tg_op<>'DELETE' then affected_ids:=array_append(affected_ids,new.id); end if;
+  if tg_op<>'INSERT' then affected_ids:=array_append(affected_ids,old.id); end if;
+ else
+  if tg_op<>'DELETE' then affected_ids:=array_append(affected_ids,new.farm_id); end if;
+  if tg_op<>'INSERT' then affected_ids:=array_append(affected_ids,old.farm_id); end if;
+ end if;
+ foreach affected_farm_id in array affected_ids loop
+  if exists(select 1 from public.farms f where f.id=affected_farm_id)
+     and (select count(*) from public.farm_memberships m where m.farm_id=affected_farm_id and m.role='OWNER')<>1 then
+   raise exception 'Farm % must have exactly one owner membership',affected_farm_id
+    using errcode='23514';
+  end if;
+ end loop;
+ return null;
+end;
+$;
+revoke all on function private.enforce_exactly_one_farm_owner() from public,anon,authenticated,service_role;
+create constraint trigger farms_require_one_owner
+after insert or update or delete on public.farms
+deferrable initially deferred for each row
+execute function private.enforce_exactly_one_farm_owner();
+create constraint trigger memberships_require_one_owner
+after insert or update or delete on public.farm_memberships
+deferrable initially deferred for each row
+execute function private.enforce_exactly_one_farm_owner();
 
 create function public.set_updated_at()
 returns trigger language plpgsql security invoker set search_path=''
