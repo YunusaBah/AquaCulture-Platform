@@ -26,7 +26,7 @@ grant all on public.application_payments to service_role;
 
 -- Only the server's service-role client can invoke this function. It atomically creates
 -- the tenant and its sole owner membership, then marks the application approved.
-create function private.provision_approved_farm(
+create function public.provision_approved_farm(
  target_application_id uuid,
  target_owner_user_id uuid,
  target_slug text
@@ -72,7 +72,7 @@ begin
  return new_farm_id;
 end;
 $$;
-revoke all on function private.provision_approved_farm(uuid,uuid,text) from public,anon,authenticated;
-grant execute on function private.provision_approved_farm(uuid,uuid,text) to service_role;
+revoke all on function public.provision_approved_farm(uuid,uuid,text) from public,anon,authenticated;
+grant execute on function public.provision_approved_farm(uuid,uuid,text) to service_role;
 
 commit;
