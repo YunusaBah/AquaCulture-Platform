@@ -1,6 +1,6 @@
 -- Run with `supabase test db` against a disposable local database after migrations.
 begin;
-select plan(23);
+select plan(24);
 
 select ok((select relrowsecurity from pg_class where oid='public.fish_species'::regclass),'fish species has RLS');
 select ok((select relrowsecurity from pg_class where oid='public.feed_inventory'::regclass),'feed inventory has RLS');
@@ -25,6 +25,8 @@ select ok(not has_table_privilege('authenticated','public.operational_population
 select ok(not has_table_privilege('authenticated','public.stocking_events','UPDATE') and not has_table_privilege('authenticated','public.stocking_events','DELETE'),'stocking source history cannot be edited directly');
 select ok(exists(select 1 from pg_constraint where conrelid='public.mortality_events'::regclass and contype='c' and pg_get_constraintdef(oid) like '%quantity > 0%'),'mortality quantity has positive constraint');
 select ok(exists(select 1 from pg_trigger where tgrelid='public.feeding_events'::regclass and not tgisinternal and tgname='feeding_events_audit'),'feeding changes have audit trigger');
+
+select ok(not has_function_privilege('anon','private.seed_production_batch()','execute') and not has_function_privilege('authenticated','private.seed_production_batch()','execute'),'internal batch trigger cannot be invoked directly by API roles');
 
 select * from finish();
 rollback;
