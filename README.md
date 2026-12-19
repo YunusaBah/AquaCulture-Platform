@@ -32,4 +32,4 @@ Health: http://localhost:5000/api/v1/health/live
 Apply migrations only to the dedicated AquaCulture Supabase project after reviewing the SQL and confirming the target project.
 
 ## Milestone status
-This foundation includes public application intake, tenant/membership tables, initial RLS, API health/authentication foundation and public website. The current farm workspace provides authenticated tenant access, farm profile updates and owner-managed pond records. Stocking, feeding, water quality, mortality, harvest, inventory, finance, staff delegation, marketplace ordering and production deployment remain subsequent milestones.
+The platform includes public application intake, tenant/membership tables, RLS, API health/authentication and an authenticated farm workspace. Farm operations include species, stocking, feeding and inventory, water quality, mortality, harvest, pond population and operational reports. See [farm operations documentation](docs/farm-operations.md) for migration handling, API reference and manual verification steps. Finance, staff invitations/permission management, marketplace ordering and production deployment remain separate work.

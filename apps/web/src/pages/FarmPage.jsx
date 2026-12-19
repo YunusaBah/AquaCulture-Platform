@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useState } from 'react'
+import { lazy, useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import './FarmPage.css'
+
+const FarmOperations=lazy(()=>import('./FarmOperations.jsx'))
 
 const API=import.meta.env.VITE_API_BASE_URL||'http://localhost:5000'
 const emptyProfile={name:'',location:'',contactEmail:'',contactPhone:''}
@@ -72,7 +74,7 @@ function FarmPage(){
  {showPondForm&&workspace.membership.role==='OWNER'&&<form className="farm-pond-form" onSubmit={savePond}><h3>{editing?'Edit pond':'New pond'}</h3><div className="row g-3"><div className="col-md-6"><label className="form-label">Pond name / number</label><input className="form-control" required maxLength="100" value={pond.name} onChange={e=>setPond({...pond,name:e.target.value})}/></div><div className="col-md-6"><label className="form-label">Pond type</label><select className="form-select" value={pond.pondType} onChange={e=>setPond({...pond,pondType:e.target.value})}><option value="">Select type</option><option>Earthen</option><option>Concrete</option><option>Plastic tank</option><option>Fibreglass tank</option><option>Raceway</option><option>Other</option></select></div><div className="col-md-4"><label className="form-label">Area (m²)</label><input className="form-control" type="number" min="0.01" step="0.01" value={pond.areaM2} onChange={e=>setPond({...pond,areaM2:e.target.value})}/></div><div className="col-md-4"><label className="form-label">Capacity (fish)</label><input className="form-control" type="number" min="1" step="1" value={pond.capacity} onChange={e=>setPond({...pond,capacity:e.target.value})}/></div><div className="col-md-4"><label className="form-label">Water source</label><input className="form-control" maxLength="100" value={pond.waterSource} onChange={e=>setPond({...pond,waterSource:e.target.value})}/></div><div className="col-12"><label className="form-label">Notes</label><textarea className="form-control" rows="2" maxLength="2000" value={pond.notes} onChange={e=>setPond({...pond,notes:e.target.value})}/></div></div><div className="d-flex gap-2 mt-3"><button className="btn btn-success" disabled={busy}>{editing?'Save changes':'Create pond'}</button><button type="button" className="btn btn-outline-secondary" onClick={()=>{setShowPondForm(false);setEditing(null)}}>Cancel</button></div></form>}
  {ponds.length?<div className="row g-3">{ponds.map(p=><div className="col-md-6 col-xl-4" key={p.id}><article className="farm-pond-card"><div className="pond-card-icon"><i className="bi bi-water"/></div><div className="d-flex justify-content-between align-items-start gap-2"><div><h3>{p.name}</h3><p>{p.pondType||'Pond'} · {p.waterSource||'Water source not set'}</p></div><span className="badge text-bg-success">{p.status}</span></div><div className="pond-card-facts"><span><strong>{p.areaM2??'—'}</strong> m²</span><span><strong>{p.capacity??'—'}</strong> capacity</span></div>{workspace.membership.role==='OWNER'&&<button className="btn btn-sm btn-outline-success mt-3" onClick={()=>editPond(p)}>Edit pond</button>}</article></div>)}</div>:<div className="farm-empty"><i className="bi bi-water"/><strong>No ponds recorded yet</strong><span>Add your first pond to begin organising farm production records.</span></div>}
  </section>
- <div className="farm-coming"><i className="bi bi-tools me-2"/>Stocking, feeding, water-quality, mortality, inventory and reporting modules are planned for subsequent milestones.</div>
+ <FarmOperations token={session.access_token} ponds={ponds} permissions={workspace.membership.permissions} isOwner={workspace.membership.role==='OWNER'}/>
  </>}</main></div>
 }
 export default FarmPage

@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { Route, Routes } from 'react-router-dom'
-import AdminPage from './pages/AdminPage.jsx'
-import FarmPage from './pages/FarmPage.jsx'
 import './App.css'
+
+const AdminPage = lazy(() => import('./pages/AdminPage.jsx'))
+const FarmPage = lazy(() => import('./pages/FarmPage.jsx'))
 
 const emptyForm = { farmName: '', applicantName: '', email: '', phone: '', location: '', farmDescription: '' }
 const API = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'
@@ -74,6 +75,6 @@ function PublicHome() {
     <footer className="site-footer py-4"><div className="container d-flex flex-column flex-md-row justify-content-between gap-2"><span className="fw-bold"><i className="bi bi-water me-2" />AquaCulture</span><span className="text-secondary small">A better way to manage aquaculture.</span><span className="text-secondary small">© {new Date().getFullYear()} AquaCulture Platform</span></div></footer>
   </div>
 }
-function App() { return <Routes><Route path="/admin/*" element={<AdminPage />} /><Route path="/farm/*" element={<FarmPage />} /><Route path="*" element={<PublicHome />} /></Routes> }
+function App() { return <Suspense fallback={<main className="container py-5 text-center" role="status">Loading workspace…</main>}><Routes><Route path="/admin/*" element={<AdminPage />} /><Route path="/farm/*" element={<FarmPage />} /><Route path="*" element={<PublicHome />} /></Routes></Suspense> }
 
 export default App

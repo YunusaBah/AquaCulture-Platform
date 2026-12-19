@@ -1,0 +1,30 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {createApp}=require('../src/app');
+
+async function withServer(run){
+ const server=createApp().listen(0);await new Promise(resolve=>server.once('listening',resolve));
+ try{return await run(`http://127.0.0.1:${server.address().port}`);}
+ finally{await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));}
+}
+
+test('all farm operations endpoints require authentication',async()=>{
+ await withServer(async base=>{
+  const paths=['/species','/stocking','/feeding','/inventory','/water-quality','/water-quality/thresholds','/mortality','/harvest','/population','/population/movements','/reports','/activity'];
+  for(const path of paths){
+   const response=await fetch(`${base}/api/v1/farm/operations${path}`);
+   assert.equal(response.status,401,`${path} should require a bearer token`);
+   assert.equal((await response.json()).success,false);
+  }
+ });
+});
+
+test('farm operation writes require authentication before accepting payloads',async()=>{
+ await withServer(async base=>{
+  const paths=['/species','/stocking','/feeding','/inventory','/water-quality','/water-quality/thresholds','/mortality','/harvest','/population/adjustments'];
+  for(const path of paths){
+   const response=await fetch(`${base}/api/v1/farm/operations${path}`,{method:path.endsWith('thresholds')?'PUT':'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+   assert.equal(response.status,401,`${path} should reject unauthenticated writes`);
+  }
+ });
+});
