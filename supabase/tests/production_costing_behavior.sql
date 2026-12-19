@@ -31,7 +31,7 @@ select is((select quantity_remaining from public.feed_purchase_lots where lot_nu
  'FIFO consumes the oldest compatible lot first');
 select is((select quantity_remaining from public.feed_purchase_lots where lot_number='FIFO-2'),0.5::numeric,
  'gram package is normalized to kilograms and the next lot supplies the remainder');
-select is((select cost from public.feeding_events where observations='FIFO-TEST-1'),20.01::numeric,
+select is((select cost from public.farm_feeding_events_financial where observations='FIFO-TEST-1'),20.01::numeric,
  'FIFO cost preserves the final lot rounding remainder');
 select is((select sum(amount) from public.feed_cost_allocations a join public.feeding_events e on e.id=a.feeding_event_id where e.observations='FIFO-TEST-1'),20.01::numeric,
  'multi-batch allocation conserves total feed cost');
@@ -93,7 +93,7 @@ select is((select cost_complete from public.production_batches where pond_id='d2
 select public.record_manual_feeding('d2000000-0000-4000-8000-000000000001','Unpriced feed','Floating',1,'kg',now(),'UNCOSTED-TEST',null);
 select is((select count(*)::integer from public.production_batches where pond_id='d2000000-0000-4000-8000-000000000001' and not cost_complete),2,
  'manual uncosted feeding marks every eligible live cohort incomplete');
-select is((select count(*)::integer from public.feeding_events where observations='UNCOSTED-TEST' and cost_status='MANUAL_UNCOSTED'),1,
+select is((select count(*)::integer from public.farm_feeding_events_financial where observations='UNCOSTED-TEST' and cost_status='MANUAL_UNCOSTED'),1,
  'manual feeding is retained and explicitly marked uncosted');
 select is((select sum(live_quantity)::integer from public.production_batches where pond_id='d2000000-0000-4000-8000-000000000001'),96,
  'population movement reconciliation preserves the expected live population');
