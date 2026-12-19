@@ -33,9 +33,9 @@ select is((select quantity_remaining from public.feed_purchase_lots where lot_nu
  'gram package is normalized to kilograms and the next lot supplies the remainder');
 select is((select cost from public.farm_feeding_events_financial where observations='FIFO-TEST-1'),20.01::numeric,
  'FIFO cost preserves the final lot rounding remainder');
-select is((select sum(amount) from public.feed_cost_allocations a join public.feeding_events e on e.id=a.feeding_event_id where e.observations='FIFO-TEST-1'),20.01::numeric,
+select is((select sum(amount) from public.feed_cost_allocations a join public.farm_feeding_events_financial e on e.id=a.feeding_event_id where e.observations='FIFO-TEST-1'),20.01::numeric,
  'multi-batch allocation conserves total feed cost');
-select is((select count(*)::integer from public.feed_cost_allocations a join public.feeding_events e on e.id=a.feeding_event_id where e.observations='FIFO-TEST-1'),2,
+select is((select count(*)::integer from public.feed_cost_allocations a join public.farm_feeding_events_financial e on e.id=a.feeding_event_id where e.observations='FIFO-TEST-1'),2,
  'a batch stocked after the feeding timestamp is excluded from FIFO allocation');
 select throws_ok(
  $$select public.record_costed_feeding('d2000000-0000-4000-8000-000000000001','Pellet','Floating',0.1,'kg',now(),'FUTURE-FEED',(select id from public.production_batches where initial_quantity=1), 'Standard',null)$$,
@@ -45,14 +45,14 @@ select throws_ok(
  $$select public.record_manual_feeding('d2000000-0000-4000-8000-000000000001','Unpriced feed','Floating',1,'kg',now(),'FUTURE-MANUAL',(select id from public.production_batches where initial_quantity=1))$$,
  'P0002',null,'explicit manual feeding cannot target a cohort stocked after the event time'
 );
-select is((select amount from public.feed_cost_allocations a join public.production_batches b on b.id=a.batch_id join public.feeding_events e on e.id=a.feeding_event_id where e.observations='FIFO-TEST-1' and b.initial_quantity=30),6.00::numeric,
+select is((select amount from public.feed_cost_allocations a join public.production_batches b on b.id=a.batch_id join public.farm_feeding_events_financial e on e.id=a.feeding_event_id where e.observations='FIFO-TEST-1' and b.initial_quantity=30),6.00::numeric,
  'first cohort receives its rounded live-population share');
-select is((select amount from public.feed_cost_allocations a join public.production_batches b on b.id=a.batch_id join public.feeding_events e on e.id=a.feeding_event_id where e.observations='FIFO-TEST-1' and b.initial_quantity=70),14.01::numeric,
+select is((select amount from public.feed_cost_allocations a join public.production_batches b on b.id=a.batch_id join public.farm_feeding_events_financial e on e.id=a.feeding_event_id where e.observations='FIFO-TEST-1' and b.initial_quantity=70),14.01::numeric,
  'last cohort receives the allocation remainder');
 
 select public.receive_feed_lot('Batch feed','Floating',null,'Standard',1,'kg',1,10.00,now(),null,'BATCH-1',null);
 select public.record_costed_feeding('d2000000-0000-4000-8000-000000000001','Batch feed','Floating',0.25,'kg',now(),'FIFO-TEST-2',(select id from public.production_batches where initial_quantity=30),'Standard',null);
-select is((select count(*)::integer from public.feed_cost_allocations a join public.feeding_events e on e.id=a.feeding_event_id where e.observations='FIFO-TEST-2'),1,
+select is((select count(*)::integer from public.feed_cost_allocations a join public.farm_feeding_events_financial e on e.id=a.feeding_event_id where e.observations='FIFO-TEST-2'),1,
  'explicit batch feeding allocates cost to one selected cohort');
 
 select public.record_production_expense((select id from public.production_batches where initial_quantity=70),'OTHER',5,now(),'EXPENSE-TEST');
