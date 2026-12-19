@@ -1,7 +1,7 @@
 -- End-to-end costing RPC cases for a disposable local Supabase database.
 -- These cases were not executable in the current environment (no local Postgres).
 begin;
-select plan(16);
+select plan(23);
 
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,created_at,updated_at)
 values ('a2000000-0000-4000-8000-000000000001','authenticated','authenticated','cost-behavior-owner@example.test','',now(),now(),now());
@@ -10,7 +10,9 @@ values ('b2000000-0000-4000-8000-000000000001','Cost Behavior Farm','cost-behavi
 insert into public.farm_memberships(id,farm_id,user_id,role,is_active,permissions)
 values ('c2000000-0000-4000-8000-000000000001','b2000000-0000-4000-8000-000000000001','a2000000-0000-4000-8000-000000000001','OWNER',true,'{}');
 insert into public.ponds(id,farm_id,name)
-values ('d2000000-0000-4000-8000-000000000001','b2000000-0000-4000-8000-000000000001','Cost Behavior Pond');
+values
+ ('d2000000-0000-4000-8000-000000000001','b2000000-0000-4000-8000-000000000001','Cost Behavior Pond'),
+ ('d2000000-0000-4000-8000-000000000002','b2000000-0000-4000-8000-000000000001','Explicit Manual Pond');
 insert into public.fish_species(id,farm_id,common_name)
 values ('e2000000-0000-4000-8000-000000000001','b2000000-0000-4000-8000-000000000001','Cost Behavior Species');
 
@@ -19,6 +21,7 @@ select set_config('request.jwt.claim.sub','a2000000-0000-4000-8000-000000000001'
 
 select public.record_stocking('d2000000-0000-4000-8000-000000000001','e2000000-0000-4000-8000-000000000001',30,now()-interval '2 days',null,'test',0);
 select public.record_stocking('d2000000-0000-4000-8000-000000000001','e2000000-0000-4000-8000-000000000001',70,now()-interval '1 day',null,'test',0);
+select public.record_stocking('d2000000-0000-4000-8000-000000000001','e2000000-0000-4000-8000-000000000001',1,now()+interval '1 day',null,'test',0);
 
 select public.receive_feed_lot('Pellet','Floating',null,'Standard',1,'kg',1,10.01,now(),null,'FIFO-1',null);
 select public.receive_feed_lot('Pellet','Floating',null,'Standard',1000,'g',1,20.00,now(),null,'FIFO-2',null);
@@ -32,6 +35,16 @@ select is((select cost from public.feeding_events where observations='FIFO-TEST-
  'FIFO cost preserves the final lot rounding remainder');
 select is((select sum(amount) from public.feed_cost_allocations a join public.feeding_events e on e.id=a.feeding_event_id where e.observations='FIFO-TEST-1'),20.01::numeric,
  'multi-batch allocation conserves total feed cost');
+select is((select count(*)::integer from public.feed_cost_allocations a join public.feeding_events e on e.id=a.feeding_event_id where e.observations='FIFO-TEST-1'),2,
+ 'a batch stocked after the feeding timestamp is excluded from FIFO allocation');
+select throws_ok(
+ $$select public.record_costed_feeding('d2000000-0000-4000-8000-000000000001','Pellet','Floating',0.1,'kg',now(),'FUTURE-FEED',(select id from public.production_batches where initial_quantity=1), 'Standard',null)$$,
+ 'P0002',null,'explicit FIFO feeding cannot target a cohort stocked after the event time'
+);
+select throws_ok(
+ $$select public.record_manual_feeding('d2000000-0000-4000-8000-000000000001','Unpriced feed','Floating',1,'kg',now(),'FUTURE-MANUAL',(select id from public.production_batches where initial_quantity=1))$$,
+ 'P0002',null,'explicit manual feeding cannot target a cohort stocked after the event time'
+);
 select is((select amount from public.feed_cost_allocations a join public.production_batches b on b.id=a.batch_id join public.feeding_events e on e.id=a.feeding_event_id where e.observations='FIFO-TEST-1' and b.initial_quantity=30),6.00::numeric,
  'first cohort receives its rounded live-population share');
 select is((select amount from public.feed_cost_allocations a join public.production_batches b on b.id=a.batch_id join public.feeding_events e on e.id=a.feeding_event_id where e.observations='FIFO-TEST-1' and b.initial_quantity=70),14.01::numeric,
@@ -60,13 +73,29 @@ select is((select remaining_cost from public.production_batches where initial_qu
  'mortality removes rounded per-fish accumulated cost from the explicit cohort');
 select is((select remaining_cost from public.production_batches where initial_quantity=70),13.41::numeric,
  'harvest removes rounded per-fish accumulated cost from the explicit cohort');
+select throws_ok(
+ $$select public.record_costed_mortality('d2000000-0000-4000-8000-000000000001','e2000000-0000-4000-8000-000000000001',1,now(),'test','',(select id from public.production_batches where initial_quantity=1))$$,
+ '23514',null,'mortality cannot target a cohort stocked after the event time'
+);
+select throws_ok(
+ $$select public.record_costed_harvest('d2000000-0000-4000-8000-000000000001','e2000000-0000-4000-8000-000000000001',1,now(),'test',(select id from public.production_batches where initial_quantity=1),null,null,null)$$,
+ '23514',null,'harvest cannot target a cohort stocked after the event time'
+);
+
+select public.record_stocking('d2000000-0000-4000-8000-000000000002','e2000000-0000-4000-8000-000000000001',8,now()-interval '2 days',null,'test',0);
+select public.record_stocking('d2000000-0000-4000-8000-000000000002','e2000000-0000-4000-8000-000000000001',8,now()-interval '1 day',null,'test',0);
+select public.record_manual_feeding('d2000000-0000-4000-8000-000000000002','Unpriced feed','Floating',1,'kg',now(),'EXPLICIT-UNCOSTED-TEST',(select id from public.production_batches where pond_id='d2000000-0000-4000-8000-000000000002' and initial_quantity=8 order by stocked_at asc limit 1));
+select is((select count(*)::integer from public.production_batches where pond_id='d2000000-0000-4000-8000-000000000002' and not cost_complete),1,
+ 'explicit uncosted manual feeding marks only the selected cohort incomplete');
+select is((select cost_complete from public.production_batches where pond_id='d2000000-0000-4000-8000-000000000002' and initial_quantity=8 order by stocked_at desc limit 1),true,
+ 'an explicitly uncosted event does not mark the sibling cohort incomplete');
 
 select public.record_manual_feeding('d2000000-0000-4000-8000-000000000001','Unpriced feed','Floating',1,'kg',now(),'UNCOSTED-TEST',null);
-select is((select count(*)::integer from public.production_batches where not cost_complete),2,
+select is((select count(*)::integer from public.production_batches where pond_id='d2000000-0000-4000-8000-000000000001' and not cost_complete),2,
  'manual uncosted feeding marks every eligible live cohort incomplete');
 select is((select count(*)::integer from public.feeding_events where observations='UNCOSTED-TEST' and cost_status='MANUAL_UNCOSTED'),1,
  'manual feeding is retained and explicitly marked uncosted');
-select is((select sum(live_quantity)::integer from public.production_batches),95,
+select is((select sum(live_quantity)::integer from public.production_batches where pond_id='d2000000-0000-4000-8000-000000000001'),96,
  'population movement reconciliation preserves the expected live population');
 
 select * from finish();

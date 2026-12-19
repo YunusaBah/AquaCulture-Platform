@@ -1,14 +1,17 @@
 -- Financial report authorization regression cases.
 -- Run only with `supabase test db` against a disposable local database.
 begin;
-select plan(5);
+select plan(11);
 
 -- Isolated identities and farms are rolled back at the end of this test.
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,created_at,updated_at)
 values
  ('a1000000-0000-4000-8000-000000000001','authenticated','authenticated','cost-owner-a@example.test','',now(),now(),now()),
  ('a1000000-0000-4000-8000-000000000002','authenticated','authenticated','cost-report-a@example.test','',now(),now(),now()),
- ('a1000000-0000-4000-8000-000000000003','authenticated','authenticated','cost-owner-b@example.test','',now(),now(),now());
+ ('a1000000-0000-4000-8000-000000000003','authenticated','authenticated','cost-owner-b@example.test','',now(),now(),now()),
+ ('a1000000-0000-4000-8000-000000000004','authenticated','authenticated','cost-finance-manager@example.test','',now(),now(),now()),
+ ('a1000000-0000-4000-8000-000000000005','authenticated','authenticated','cost-report-manager@example.test','',now(),now(),now()),
+ ('a1000000-0000-4000-8000-000000000006','authenticated','authenticated','cost-no-farm@example.test','',now(),now(),now());
 
 insert into public.farms(id,name,slug,location)
 values
@@ -18,7 +21,9 @@ insert into public.farm_memberships(id,farm_id,user_id,role,is_active,permission
 values
  ('c1000000-0000-4000-8000-000000000001','b1000000-0000-4000-8000-000000000001','a1000000-0000-4000-8000-000000000001','OWNER',true,'{}'),
  ('c1000000-0000-4000-8000-000000000002','b1000000-0000-4000-8000-000000000001','a1000000-0000-4000-8000-000000000002','WORKER',true,'{"reports.read":true}'),
- ('c1000000-0000-4000-8000-000000000003','b1000000-0000-4000-8000-000000000002','a1000000-0000-4000-8000-000000000003','OWNER',true,'{}');
+ ('c1000000-0000-4000-8000-000000000003','b1000000-0000-4000-8000-000000000002','a1000000-0000-4000-8000-000000000003','OWNER',true,'{}'),
+ ('c1000000-0000-4000-8000-000000000004','b1000000-0000-4000-8000-000000000001','a1000000-0000-4000-8000-000000000004','MANAGER',true,'{"financial_reports.read":true}'),
+ ('c1000000-0000-4000-8000-000000000005','b1000000-0000-4000-8000-000000000001','a1000000-0000-4000-8000-000000000005','MANAGER',true,'{"reports.read":true}');
 
 insert into public.ponds(id,farm_id,name) values
  ('d1000000-0000-4000-8000-000000000001','b1000000-0000-4000-8000-000000000001','Cost Test Pond A'),
@@ -44,6 +49,31 @@ select is(
  100::numeric,'farm owner can access their farm financial reports'
 );
 
+-- This manager has a real active membership and only the delegated finance key.
+select set_config('request.jwt.claim.sub','a1000000-0000-4000-8000-000000000004',true);
+select is(private.has_farm_permission('b1000000-0000-4000-8000-000000000001','financial_reports.read'),true,
+ 'delegated finance manager has the finance permission through farm membership');
+select is(
+ (select sum(amount) from public.get_production_cost_period(now()-interval '2 days',now(),'day',null)),
+ 100::numeric,'delegated finance manager can retrieve their farm financial report'
+);
+select throws_ok(
+ $$select * from public.get_production_cost_period(now()-interval '2 days',now(),'day','d1000000-0000-4000-8000-000000000002')$$,
+ 'P0002',null,'delegated finance manager cannot retrieve another farm pond report'
+);
+
+select set_config('request.jwt.claim.sub','a1000000-0000-4000-8000-000000000005',true);
+select throws_ok(
+ $$select * from public.get_production_cost_period(now()-interval '2 days',now(),'day',null)$$,
+ '42501',null,'manager role and reports.read without finance permission do not authorize financial reports'
+);
+
+select set_config('request.jwt.claim.sub','a1000000-0000-4000-8000-000000000006',true);
+select throws_ok(
+ $$select * from public.get_production_cost_period(now()-interval '2 days',now(),'day',null)$$,
+ '42501',null,'authenticated user without a farm membership cannot access financial reports'
+);
+
 select set_config('request.jwt.claim.sub','a1000000-0000-4000-8000-000000000003',true);
 select is(private.has_farm_permission('b1000000-0000-4000-8000-000000000001','financial_reports.read'),false,
  'a different farm owner has no permission to read the other farm financial data');
@@ -56,6 +86,9 @@ reset role;
 select ok(not has_function_privilege('anon',
  'public.get_production_cost_period(timestamptz,timestamptz,text,uuid)','execute'),
  'anonymous users cannot execute financial production cost RPC');
+select ok(not has_function_privilege('anon',
+ 'public.receive_feed_lot(text,text,text,text,numeric,text,numeric,numeric,timestamptz,text,text)','execute'),
+ 'anonymous users cannot execute the legacy feed receipt overload');
 
 select * from finish();
 rollback;

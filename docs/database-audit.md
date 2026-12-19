@@ -1,6 +1,6 @@
 # Database migration and costing audit
 
-Audit date: 2026-12-19. Scope: the 11 original migrations present at review start, plus the corrective migrations added by this audit. Review was static against repository SQL. The hosted Supabase database was not contacted or changed, and no migration was applied.
+Audit date: 2026-12-19. Scope: the 11 original migrations present at review start, plus the three corrective migrations now in the local chain. Review was static against repository SQL. The hosted Supabase database was not contacted or changed, and no migration was applied.
 
 ## Findings and changes
 
@@ -8,6 +8,8 @@ Audit date: 2026-12-19. Scope: the 11 original migrations present at review star
 | --- | --- | --- |
 | High | `get_production_cost_period` in `202612230001_production_reconciliation_reports.sql` authorized with `reports.read`, exposing financial ledger aggregates to staff without finance permission. | Fixed in `202612250001_financial_report_authorization.sql`; original migration preserved. Regression cases added in `supabase/tests/production_cost_authorization.sql`. |
 | High | The historical batch backfill can leave `cost_complete=true` when legacy feeding or population events were never allocated to that batch's cost ledger. | Fixed conservatively in `202612260001_mark_unreconciled_historical_batches.sql`: affected batches are marked incomplete; source events and recorded amounts are preserved. |
+| Medium | The earlier completeness correction and manual-feed trigger treated a pond-level event as affecting every older cohort, even when an explicit batch ID or allocation row named a single cohort. Costed RPCs could also allocate events dated before a cohort's stocking date. | Corrected in `202612270001_correct_historical_cost_scoping.sql`. Explicit batch/allocation links now scope the affected cohort; unallocated legacy events still conservatively apply to eligible cohorts by pond/species and event date. Costed feeding, mortality, and harvest now exclude future cohorts and reject explicit pre-stock targets. Existing flags are recomputed from source evidence without changing financial values. |
+| Low | The original eleven-argument `receive_feed_lot` overload retained default `PUBLIC` execute after a later overload was restricted. Its body still enforced authenticated membership and `inventory.write`, but the ACL was broader than intended. | Corrected by revoking `PUBLIC` and `anon` and retaining `authenticated` execution in `202612270001_correct_historical_cost_scoping.sql`; added an ACL regression assertion. |
 | Medium | Finance rows can be read directly through the caller-scoped cost reconciliation and batch cost views if the caller has finance table access. The newer financial RLS policies and explicit financial capability checks are consistent with that design. | No additional exposure found in the reviewed definitions; verify grants/RLS against the target Postgres version before production use. |
 | Medium | Child-side foreign-key indexes are incomplete for several high-volume relationships, including costing allocation/event references and water-change schedule references. Some parent keys have indexes, but indexes whose leading columns differ do not cover all FK checks. | Not changed in this authorization-focused patch. Add reviewed indexes in a separate migration after workload and lock impact review. |
 | Medium | Backdated feeding/mortality/harvest operations are applied against current lot/batch state. The schema preserves the supplied event timestamp, but the routines do not replay later events or restate subsequent cost allocations. A late record can therefore leave historical FIFO and cohort cost chronology inconsistent even when the current balance is nonnegative. | Remaining integrity risk. Require chronological operational entry or design an auditable replay/restatement process before relying on retrospective records. |
@@ -17,13 +19,16 @@ Audit date: 2026-12-19. Scope: the 11 original migrations present at review star
 
 ## Security and migration review
 
-- All 13 migrations in the reviewed chain contain one explicit `BEGIN` and `COMMIT`. No `CREATE INDEX CONCURRENTLY` or other obvious transaction-prohibited command was found.
-- New `SECURITY DEFINER` routines reviewed use `SET search_path=''` and schema-qualified relations. Trigger functions inaccessible to API roles have explicit execution revokes. Public RPCs generally revoke `PUBLIC` and `anon`, then grant only the required role. The period report exception was the authorization predicate, now corrected.
+- All 14 migrations in the reviewed chain contain one explicit `BEGIN` and `COMMIT`. No `CREATE INDEX CONCURRENTLY` or other obvious transaction-prohibited command was found.
+- New `SECURITY DEFINER` routines reviewed use `SET search_path=''` and schema-qualified relations. Trigger functions inaccessible to API roles have explicit execution revokes. Public RPCs generally revoke `PUBLIC` and `anon`, then grant only the required role. The period report exception was the authorization predicate, now corrected; the receipt overload ACL is also corrected.
 - Cost-bearing base tables have RLS enabled, authenticated direct write privileges are revoked, and later policies use `financial_reports.read`. Cost reconciliation views use `security_invoker=true`; sensitive source projections use permission predicates and base-table direct-select revokes.
+- Every farm-owned base table declared in this migration chain is RLS-enabled. Farm-scoped policies resolve membership or an explicit permission; operational tables use a migration loop for RLS and policy creation. Tables without client access (applications, payments, ledger write surfaces) revoke direct client privileges. Views either use invoker RLS or explicit farm permission predicates.
 - `get_farm_dashboard` intentionally permits general reports access to operational aggregates while returning financial JSON fields only to owners or callers with `financial_reports.read`. It was reviewed as a separate path and was not changed.
 - The reviewed tenant-sensitive RPCs derive the farm from `auth.uid()` and validate pond/batch/farm membership. The cost period RPC also scopes rows by the derived farm and ties batches to the ledger farm.
-- The migrations are ordered by filename dependencies: platform foundation, payment/provisioning, owner update restrictions, foundation FK indexes, RLS event RPC restriction, farm operations, base costing, automated costing, legacy RPC restrictions, reconciliation/reporting, staff/dashboard, financial authorization correction, then historical completeness correction.
-- The authorization correction uses `CREATE OR REPLACE FUNCTION`, reapplies execute grants, and leaves the already-reviewed original migration unchanged. The historical-cost correction updates only `cost_complete=false`; neither migration deletes source rows or changes recorded amounts.
+- API farm routes derive `farm_id` from the authenticated user's active membership. Queries with pond, batch, expense, species, or invitation identifiers also constrain by that farm or call RPCs that repeat the tenant and permission checks. Static route review found no verified cross-farm direct-object-reference bypass.
+- Platform-admin API middleware checks the signed `app_metadata.platform_role`; the database uses the same trusted JWT claim. No privilege decision reads user-editable `user_metadata`.
+- The migrations are ordered by filename dependencies: platform foundation, payment/provisioning, owner update restrictions, foundation FK indexes, RLS event RPC restriction, farm operations, base costing, automated costing, legacy RPC restrictions, reconciliation/reporting, staff/dashboard, financial authorization correction, historical completeness correction, then historical cohort-scoping correction.
+- The authorization correction uses `CREATE OR REPLACE FUNCTION`, reapplies execute grants, and leaves the already-reviewed original migration unchanged. The completeness corrections recompute only `cost_complete`, narrow manual-feed trigger/RPC scope, and limit new costed allocations to batches stocked by event time; they do not delete source rows or change existing recorded amounts. The internal completeness classifier has a fixed empty search path and no execute grants to API roles.
 - Static inspection cannot prove all RLS behavior, all transitive grants, or migration success against a specific deployed catalog. `202612180005` assumes the Supabase project event-trigger function `public.rls_auto_enable()` exists; this dependency is platform-provided rather than created by the chain.
 
 ## Costing logic review
@@ -31,31 +36,44 @@ Audit date: 2026-12-19. Scope: the 11 original migrations present at review star
 - Feed receipts normalize `g` and `lb` to `kg` and keep `litre` separate. FIFO selection filters by farm, feed identity/formulation/pellet size, normalized unit, available quantity, and purchase time, then locks eligible lots in deterministic purchase-time/id order.
 - Feed consumption and cost allocation run in one transaction. Insufficient compatible inventory raises an exception, rolling back event, lot consumption, and ledger writes. Multiple live batches receive population-weighted quantities/costs; the final batch receives quantity and cost rounding remainder. Explicit-batch feeding targets only that live batch.
 - Pond row locking serializes operations for a pond. Lot row locks serialize shared inventory consumption across ponds. No local Postgres load/concurrency test was available to verify deadlock or contention behavior.
-- Costed mortality and harvest allocate oldest live cohorts unless an explicit batch is supplied, reduce live quantity and remaining cost, and record event allocations. Uncosted batches keep null event costs and do not fabricate ledger values. Legacy manual feed marks active batches incomplete.
+- Costed mortality and harvest allocate oldest live cohorts unless an explicit batch is supplied, reduce live quantity and remaining cost, and record event allocations. The final corrective migration excludes cohorts stocked after the event timestamp and rejects an explicit future cohort. Uncosted batches keep null event costs and do not fabricate ledger values. Legacy manual feed marks only the explicitly targeted cohort, or all event-time eligible cohorts when no batch is specified, incomplete.
 - Direct production expenses target one open batch and atomically add an expense, ledger row, and remaining batch cost. Reversals are append-only, idempotent by farm/key, reject transferred/closed costs, and create a negative adjustment plus correction record.
 - Feed purchases are recorded as inventory lots; only consumed feed is added to production batch cost. Purchase value remains inventory value until consumption, avoiding purchase-plus-consumption double counting in batch costs. The dashboard reports purchases and consumption separately.
 - Reconciliation views report feed quantity/value discrepancy and batch expected remaining cost variance. They are diagnostic only; no constraint or deferred trigger rejects inconsistent totals.
-- Retrospective records do not replay the ledger, FIFO lot history, or downstream cohort balances. Multi-cohort weighted rounding and multiple partial mortality/harvest operations need SQL regression cases before claiming cent-exact conservation.
+- Retrospective records do not replay the ledger, FIFO lot history, or downstream cohort balances. RPCs still validate current live population while accepting timestamps in the past, so out-of-order records after stocking need a replay/restatement policy. Multi-cohort weighted rounding and repeated partial mortality/harvest need SQL execution before claiming cent-exact conservation.
+- Conservative completeness assumption: legacy unallocated feed rows have no reliable cohort link, so all batches in the same pond stocked by that date remain incomplete. Unallocated mortality/harvest and adjustments are species-scoped where possible. Because batches have no historical `closed_at`, an unallocated event after stocking may still mark a cohort that had already closed; allocation-backed events are scoped exactly. This favors visible incompleteness over trusting an unsupported cost history.
+- Harvest rows retain selling-price inputs and production-cost outputs, but the schema does not calculate or report realized profit/revenue accounting. Batch remaining cost is work in progress; harvested cost is a cost transfer, not profit.
 
 ## Database regression suite
 
-`supabase/tests/production_costing.sql` contains 55 existing costing, permissions, views, and schema assertions. `supabase/tests/production_cost_authorization.sql` adds five assertions using isolated fixture users and farms inside a rolled-back transaction:
+`supabase/tests/production_costing.sql` contains 55 existing costing, permissions, views, and schema assertions. `supabase/tests/production_cost_authorization.sql` now contains eleven assertions using isolated fixture users and farms inside a rolled-back transaction, including an explicitly delegated `MANAGER` membership with `financial_reports.read`:
 
 1. `reports.read` alone is rejected by the cost period RPC.
 2. A farm owner can read their farm's financial report.
-3. A different farm owner has no financial permission on the first farm.
-4. The RPC returns only the caller's farm's financial amount.
-5. `anon` has no execute privilege on the protected RPC.
+3. An explicitly delegated finance manager with an active membership has the finance permission.
+4. That manager can retrieve their farm's financial report.
+5. That manager cannot select a pond belonging to another farm.
+6. A manager role plus `reports.read` alone remains unauthorized.
+7. An authenticated user without a farm membership remains unauthorized.
+8. Another farm's owner has no permission on the first farm.
+9. Another farm's owner can read only their own farm totals.
+10. `anon` has no execute privilege on the protected RPC.
+11. `anon` cannot execute the legacy feed receipt overload.
 
-The five new assertions are executable pgTAP SQL but were not executed here. The `supabase` CLI and `psql` are unavailable, and Docker is installed without a running engine. No PostgreSQL behavior is claimed as verified. Run the suites against a disposable local Supabase database with the full migration chain:
+The new assertions are executable pgTAP SQL but were not executed here. PostgreSQL, `psql`, `pg_isready`, and the Supabase CLI are unavailable; Docker is installed but its engine is stopped. No PostgreSQL behavior is claimed as verified.
 
-`supabase/tests/production_costing_behavior.sql` adds 16 transactional behavior assertions with isolated fixtures. It exercises normalized FIFO across two lots, exact total and multi-cohort cost allocation, explicit-batch feeding, partial mortality/harvest costing, direct expense posting and idempotent reversal, uncosted manual feeding, and population reconciliation. These cases are also unexecuted. They do not simulate simultaneous sessions; pond/lot locking and rollback under contention still require a separate two-session test. The historical backfill correction itself should be validated with a copy of representative pre-costing rows before applying to any populated database.
+`supabase/tests/production_costing_behavior.sql` contains 23 transactional behavior assertions with isolated fixtures. It exercises normalized FIFO across two lots, exact total and multi-cohort cost allocation, future-cohort exclusion for costed/manual feed, mortality, and harvest, explicit-batch feeding, partial mortality/harvest costing, direct expense posting and idempotent reversal, uncosted manual feeding, explicit manual-feed cohort scoping, and population reconciliation.
+
+`supabase/tests/historical_cost_completeness.sql` contains 17 isolated classifier assertions for explicit/unallocated events, multiple cohorts, event dates before/after stocking, different species, closed batches, each allocation type, and preservation of financial amounts. It simulates the correction's classifier/recomputation over test fixture rows. All three new suites remain unexecuted. They do not simulate simultaneous sessions; pond/lot locking and rollback under contention still require a separate two-session test. The historical backfill correction should also be run on a sanitized copy of representative pre-costing records before any populated-database rollout.
 
 ```powershell
 supabase start
-supabase db reset
+psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -c "CREATE OR REPLACE FUNCTION public.rls_auto_enable() RETURNS event_trigger LANGUAGE plpgsql AS 'BEGIN RETURN; END;';"
+supabase migration up
 supabase test db
 ```
+
+Prerequisites are the Supabase CLI, the already-approved local Docker-compatible engine, and the repository's configured PostgreSQL 17 local stack. The chain assumes `public.rls_auto_enable()` exists for migration 5, but does not define that platform event-trigger function. The command above creates a no-op compatibility stub only in the loopback local database so the revoke migration can run; it does not create an event trigger. Recreate the stub after any local database reset and before `supabase migration up`. Keep the CLI unlinked and confirm it reports the local target before applying migrations or running tests. Never substitute a hosted database URI. No new tooling or services were installed for this review.
 
 Do not use the hosted project for these fixture tests.
 
@@ -69,6 +87,9 @@ Do not use the hosted project for these fixture tests.
 - Frontend test suite: none is configured in the repository; lint and production build were run.
 - PostgreSQL/pgTAP: not run. `supabase` and `psql` are unavailable, and Docker's Linux engine is not running. The SQL suites remain executable cases, not verified behavior.
 - Hosted Supabase: not contacted. No migrations were applied.
+- API tenant authorization: static review found route queries derive an active membership farm and filter reads/writes by that farm; write RPCs independently resolve membership and validate pond/batch ownership. No verified cross-tenant API bypass was found in reviewed routes.
+- Platform administrator checks use the signed `app_metadata.platform_role` claim in both API and database. No `user_metadata`-based platform privilege path was found.
+- Rollout readiness: not ready for controlled production rollout until the new pgTAP suites and corrected historical classification have been exercised against a disposable PostgreSQL copy and the unindexed foreign-key review items are resolved or accepted.
 
 ## Exact migration application order
 
@@ -87,5 +108,6 @@ Apply the complete chain in this order to a fresh, isolated database:
 11. `202612240001_staff_water_dashboard.sql`
 12. `202612250001_financial_report_authorization.sql`
 13. `202612260001_mark_unreconciled_historical_batches.sql`
+14. `202612270001_correct_historical_cost_scoping.sql`
 
-For an existing database that already has the original 11 migrations, review and apply the two corrective migrations in order. This document does not authorize applying SQL to the hosted database.
+For an existing database that already has the original 11 migrations, review and apply the three corrective migrations in order. This document does not authorize applying SQL to the hosted database.
