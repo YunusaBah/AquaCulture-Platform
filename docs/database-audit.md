@@ -113,3 +113,51 @@ Apply the complete chain in this order to a fresh, isolated database:
 15. `202612280001_validate_explicit_event_allocations.sql`
 
 For an existing database that already has the original 11 migrations, review and apply the four corrective migrations in order. This document does not authorize applying SQL to the hosted database.
+
+
+## Hosted remediation update — 2026-12-19
+
+The earlier validation notes above are a historical snapshot and are superseded by this update. The user explicitly authorized applying the database security remediations and running the transactional test suites against the separate AquaCulture hosted Supabase project.
+
+### Applied remediation migrations
+
+The hosted project now records all 23 migrations through `202612310006`. The five final remediation migrations are:
+
+16. `202612310002_index_uncovered_foreign_keys.sql`
+17. `202612310003_secure_farm_operational_views.sql`
+18. `202612310004_move_privileged_rpcs_private.sql`
+19. `202612310005_revoke_trigger_function_execute.sql`
+20. `202612310006_deny_client_access_application_intake.sql`
+
+The preceding migrations 1–18 are listed above. The five remediation versions are ordered after `202612310001_consolidate_farm_policy_access.sql`; their filenames and hosted migration-history versions are aligned.
+
+### Security and performance verification
+
+- All 28 public application tables have RLS enabled.
+- All seven farm operational/financial views now use `security_invoker=true` and remain protected by explicit permission-checking helpers in the non-exposed `private` schema. Financial and operational projections remain separate; financial columns were not granted directly on the base tables.
+- Public PostgREST RPC signatures remain available through SECURITY INVOKER wrappers. Their privileged implementations were moved into `private`, retain fixed empty search paths, and enforce the existing authentication/farm permission checks. Anonymous execution is denied.
+- Direct execution of the internal `private.seed_production_batch()` trigger function is revoked; the trigger continues to execute through its trigger binding.
+- `farm_applications` and `application_payments` have explicit deny policies for `anon` and `authenticated`; trusted backend/service-role workflows retain their intended path.
+- Zero uncovered public-schema foreign keys remain.
+- Supabase security advisor no longer reports SECURITY DEFINER views, authenticated-executable SECURITY DEFINER functions in the exposed public schema, or RLS-enabled tables without policies.
+- The remaining security warning is Supabase Auth leaked-password protection being disabled. This is an Auth dashboard setting and must be enabled under Authentication → Settings → Password Security.
+- The advisor reports 61 unused indexes. These were not dropped: the project has not yet generated representative production query traffic, and removing potentially useful indexes based only on a low-usage counter would be unsafe. No duplicate AquaCulture public-table indexes were found; the one duplicate reported by catalog inspection belongs to Supabase's managed `auth.custom_oauth_providers` table.
+
+### Hosted database tests
+
+The following transactional pgTAP suites were executed against the AquaCulture hosted database. Each suite wraps fixtures in a transaction and rolls back its changes. The temporary pgTAP extension was removed after the runs.
+
+| Test suite | Assertions | Result |
+|---|---:|---|
+| `farm_operations.sql` | 23 | Passed |
+| `production_costing.sql` | 69 | Passed |
+| `production_costing_behavior.sql` | 23 | Passed |
+| `production_cost_authorization.sql` | 15 | Passed |
+| `historical_cost_completeness.sql` | 32 | Passed |
+| **Total** | **162** | **162 passed** |
+
+The read-only `cloud_foundation_smoke.sql` check also completed successfully. The hosted test runs do not replace a future local disposable-database reset test or a separate concurrent-session/locking test.
+
+### Remaining rollout item
+
+Enable leaked-password protection in the Supabase Dashboard. Then synchronize the local repository with `git pull --ff-only origin main`, preserving the two pre-existing untracked app lockfiles and any other local-only files. Do not point local test commands at the hosted database.
