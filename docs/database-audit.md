@@ -149,12 +149,12 @@ The following transactional pgTAP suites were executed against the AquaCulture h
 
 | Test suite | Assertions | Result |
 |---|---:|---|
-| `farm_operations.sql` | 23 | Passed |
+| `farm_operations.sql` | 24 | Passed |
 | `production_costing.sql` | 69 | Passed |
 | `production_costing_behavior.sql` | 23 | Passed |
 | `production_cost_authorization.sql` | 15 | Passed |
 | `historical_cost_completeness.sql` | 32 | Passed |
-| **Total** | **162** | **162 passed** |
+| **Total** | **163** | **163 passed** |
 
 The read-only `cloud_foundation_smoke.sql` check also completed successfully. The hosted test runs do not replace a future local disposable-database reset test or a separate concurrent-session/locking test.
 
