@@ -1,0 +1,73 @@
+-- End-to-end costing RPC cases for a disposable local Supabase database.
+-- These cases were not executable in the current environment (no local Postgres).
+begin;
+select plan(16);
+
+insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,created_at,updated_at)
+values ('a2000000-0000-4000-8000-000000000001','authenticated','authenticated','cost-behavior-owner@example.test','',now(),now(),now());
+insert into public.farms(id,name,slug,location)
+values ('b2000000-0000-4000-8000-000000000001','Cost Behavior Farm','cost-behavior-farm','Test');
+insert into public.farm_memberships(id,farm_id,user_id,role,is_active,permissions)
+values ('c2000000-0000-4000-8000-000000000001','b2000000-0000-4000-8000-000000000001','a2000000-0000-4000-8000-000000000001','OWNER',true,'{}');
+insert into public.ponds(id,farm_id,name)
+values ('d2000000-0000-4000-8000-000000000001','b2000000-0000-4000-8000-000000000001','Cost Behavior Pond');
+insert into public.fish_species(id,farm_id,common_name)
+values ('e2000000-0000-4000-8000-000000000001','b2000000-0000-4000-8000-000000000001','Cost Behavior Species');
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','a2000000-0000-4000-8000-000000000001',true);
+
+select public.record_stocking('d2000000-0000-4000-8000-000000000001','e2000000-0000-4000-8000-000000000001',30,now()-interval '2 days',null,'test',0);
+select public.record_stocking('d2000000-0000-4000-8000-000000000001','e2000000-0000-4000-8000-000000000001',70,now()-interval '1 day',null,'test',0);
+
+select public.receive_feed_lot('Pellet','Floating',null,'Standard',1,'kg',1,10.01,now(),null,'FIFO-1',null);
+select public.receive_feed_lot('Pellet','Floating',null,'Standard',1000,'g',1,20.00,now(),null,'FIFO-2',null);
+select public.record_costed_feeding('d2000000-0000-4000-8000-000000000001','Pellet','Floating',1.5,'kg',now(),'FIFO-TEST-1',null,'Standard',null);
+
+select is((select quantity_remaining from public.feed_purchase_lots where lot_number='FIFO-1'),0::numeric,
+ 'FIFO consumes the oldest compatible lot first');
+select is((select quantity_remaining from public.feed_purchase_lots where lot_number='FIFO-2'),0.5::numeric,
+ 'gram package is normalized to kilograms and the next lot supplies the remainder');
+select is((select cost from public.feeding_events where observations='FIFO-TEST-1'),20.01::numeric,
+ 'FIFO cost preserves the final lot rounding remainder');
+select is((select sum(amount) from public.feed_cost_allocations a join public.feeding_events e on e.id=a.feeding_event_id where e.observations='FIFO-TEST-1'),20.01::numeric,
+ 'multi-batch allocation conserves total feed cost');
+select is((select amount from public.feed_cost_allocations a join public.production_batches b on b.id=a.batch_id join public.feeding_events e on e.id=a.feeding_event_id where e.observations='FIFO-TEST-1' and b.initial_quantity=30),6.00::numeric,
+ 'first cohort receives its rounded live-population share');
+select is((select amount from public.feed_cost_allocations a join public.production_batches b on b.id=a.batch_id join public.feeding_events e on e.id=a.feeding_event_id where e.observations='FIFO-TEST-1' and b.initial_quantity=70),14.01::numeric,
+ 'last cohort receives the allocation remainder');
+
+select public.receive_feed_lot('Batch feed','Floating',null,'Standard',1,'kg',1,10.00,now(),null,'BATCH-1',null);
+select public.record_costed_feeding('d2000000-0000-4000-8000-000000000001','Batch feed','Floating',0.25,'kg',now(),'FIFO-TEST-2',(select id from public.production_batches where initial_quantity=30),'Standard',null);
+select is((select count(*)::integer from public.feed_cost_allocations a join public.feeding_events e on e.id=a.feeding_event_id where e.observations='FIFO-TEST-2'),1,
+ 'explicit batch feeding allocates cost to one selected cohort');
+
+select public.record_production_expense((select id from public.production_batches where initial_quantity=70),'OTHER',5,now(),'EXPENSE-TEST');
+select is((select amount from public.production_cost_ledger where entry_type='DIRECT_EXPENSE' and source_type='production_expenses' and source_id=(select id from public.production_expenses where description='EXPENSE-TEST')),5::numeric,
+ 'production expense is recorded once in the cost ledger');
+select public.reverse_production_expense((select id from public.production_expenses where description='EXPENSE-TEST'),null,'Correction test','a3000000-0000-4000-8000-000000000001');
+select is((select remaining_cost from public.production_batches where initial_quantity=70),14.01::numeric,
+ 'expense reversal removes the corrected cost from the open batch');
+select is((select amount from public.production_cost_ledger where entry_type='ADJUSTMENT' and source_type='production_expense_corrections'),-5::numeric,
+ 'expense reversal records one negative adjustment');
+select public.reverse_production_expense((select id from public.production_expenses where description='EXPENSE-TEST'),null,'Correction test','a3000000-0000-4000-8000-000000000001');
+select is((select count(*)::integer from public.production_expense_corrections where idempotency_key='a3000000-0000-4000-8000-000000000001'),1,
+ 'repeating an expense reversal request is idempotent');
+
+select public.record_costed_mortality('d2000000-0000-4000-8000-000000000001','e2000000-0000-4000-8000-000000000001',2,now(),'test','',(select id from public.production_batches where initial_quantity=30));
+select public.record_costed_harvest('d2000000-0000-4000-8000-000000000001','e2000000-0000-4000-8000-000000000001',3,now(),'test',(select id from public.production_batches where initial_quantity=70),null,null,null);
+select is((select remaining_cost from public.production_batches where initial_quantity=30),7.93::numeric,
+ 'mortality removes rounded per-fish accumulated cost from the explicit cohort');
+select is((select remaining_cost from public.production_batches where initial_quantity=70),13.41::numeric,
+ 'harvest removes rounded per-fish accumulated cost from the explicit cohort');
+
+select public.record_manual_feeding('d2000000-0000-4000-8000-000000000001','Unpriced feed','Floating',1,'kg',now(),'UNCOSTED-TEST',null);
+select is((select count(*)::integer from public.production_batches where not cost_complete),2,
+ 'manual uncosted feeding marks every eligible live cohort incomplete');
+select is((select count(*)::integer from public.feeding_events where observations='UNCOSTED-TEST' and cost_status='MANUAL_UNCOSTED'),1,
+ 'manual feeding is retained and explicitly marked uncosted');
+select is((select sum(live_quantity)::integer from public.production_batches),95,
+ 'population movement reconciliation preserves the expected live population');
+
+select * from finish();
+rollback;

@@ -47,7 +47,9 @@ Audit date: 2026-12-19. Scope: the 11 original migrations present at review star
 4. The RPC returns only the caller's farm's financial amount.
 5. `anon` has no execute privilege on the protected RPC.
 
-The five new assertions are executable pgTAP SQL but were not executed here. The `supabase` CLI and `psql` are unavailable, and Docker is installed without a running engine. No PostgreSQL behavior is claimed as verified. The suite should run against a disposable local Supabase database with the full migration chain:
+The five new assertions are executable pgTAP SQL but were not executed here. The `supabase` CLI and `psql` are unavailable, and Docker is installed without a running engine. No PostgreSQL behavior is claimed as verified. Run the suites against a disposable local Supabase database with the full migration chain:
+
+`supabase/tests/production_costing_behavior.sql` adds 16 transactional behavior assertions with isolated fixtures. It exercises normalized FIFO across two lots, exact total and multi-cohort cost allocation, explicit-batch feeding, partial mortality/harvest costing, direct expense posting and idempotent reversal, uncosted manual feeding, and population reconciliation. These cases are also unexecuted. They do not simulate simultaneous sessions; pond/lot locking and rollback under contention still require a separate two-session test. The historical backfill correction itself should be validated with a copy of representative pre-costing rows before applying to any populated database.
 
 ```powershell
 supabase start
