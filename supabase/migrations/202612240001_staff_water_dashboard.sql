@@ -14,7 +14,7 @@ as $$ select auth.uid() is not null and exists(
    or (permission_key='operations.manage' and (coalesce((m.permissions->>'species.write')::boolean,false) or coalesce((m.permissions->>'inventory.write')::boolean,false) or coalesce((m.permissions->>'water_quality.manage')::boolean,false)))
    or (permission_key in ('stocking.read','feeding.read','mortality.read','harvest.read','population.read') and coalesce((m.permissions->>'financial_reports.read')::boolean,false))
    or (permission_key like '%.read' and permission_key not in ('financial_reports.read','staff.manage') and coalesce((m.permissions->>'reports.read')::boolean,false))
- ); $$;
+ ) $$;
 revoke all on function private.has_farm_permission(uuid,text) from public,anon;
 grant execute on function private.has_farm_permission(uuid,text) to authenticated;
 
