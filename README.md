@@ -21,7 +21,9 @@ npm run dev:api
 npm run dev:web
 ```
 
-Configure `apps/api/.env` with the Supabase URL, publishable key and server-only secret key. Never put a Supabase secret/service-role key in browser code or commit an environment file.
+Configure `apps/api/.env` with the Supabase URL, publishable key and server-only secret key. Configure `apps/web/.env` using `apps/web/.env.example` with the project URL, publishable key and API base URL. The web app must only receive the publishable key; never put a Supabase secret/service-role key in browser code or commit an environment file.
+
+The platform administrator console is available at `http://localhost:5173/admin`. Administrator accounts must be provisioned by a trusted operator; public sign-up and self-assignment of platform roles are not available.
 
 Web: http://localhost:5173  
 API: http://localhost:5000  
