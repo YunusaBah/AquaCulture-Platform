@@ -1,0 +1,39 @@
+name: AquaCulture Cloud Foundation Smoke Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  foundation-smoke:
+    name: Read-only hosted database checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+
+      - name: Validate required secret
+        env:
+          AQUACULTURE_SUPABASE_DB_URL: ${{ secrets.AQUACULTURE_SUPABASE_DB_URL }}
+        run: |
+          if [ -z "$AQUACULTURE_SUPABASE_DB_URL" ]; then
+            echo "::error::Add AQUACULTURE_SUPABASE_DB_URL in repository Actions secrets."
+            exit 1
+          fi
+
+      - name: Run read-only foundation assertions
+        env:
+          AQUACULTURE_SUPABASE_DB_URL: ${{ secrets.AQUACULTURE_SUPABASE_DB_URL }}
+        run: |
+          psql "$AQUACULTURE_SUPABASE_DB_URL" \
+            --no-psqlrc \
+            --set=ON_ERROR_STOP=1 \
+            --file=supabase/tests/cloud_foundation_smoke.sql
