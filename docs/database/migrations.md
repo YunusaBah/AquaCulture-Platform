@@ -9,6 +9,12 @@ Migrations live in `supabase/migrations` and must be applied in numeric/timestam
 5. `202612180005_lock_down_rls_auto_enable_rpc.sql` — preserves the Supabase-owned `ensure_rls` event trigger while revoking direct Data API execution of its SECURITY DEFINER function from public and authenticated application roles.
 6. `202612190001_farm_operations.sql` — adds species, feed inventory, stocking, feeding, water-quality, mortality, harvest, population movements and adjustments, farm-configurable water thresholds, tenant RLS and atomic operational RPCs.
 
+7. `202612200001_production_costing.sql` — adds stocking batches, feed purchase lots and the initial cost ledger.
+8. `202612210001_automated_production_costing.sql` — reconstructs cohort counts, adds FIFO feed consumption and cost allocations, and connects mortality, harvest and direct batch expenses.
+9. `202612220001_restrict_legacy_population_rpcs.sql` — removes authenticated access to the old mortality and harvest RPCs to prevent bypassing batch-costing operations.
+
+10. `202612230001_production_reconciliation_reports.sql` — adds caller-context reconciliation views, transaction timestamps and bounded period reporting.
+
 ## Applied environment
 
 These five migrations have been applied and verified on the dedicated project:
@@ -34,4 +40,4 @@ Never apply these migrations to SmartCampus or the legacy AquaCulture project. K
 
 The operations migration is new and sequential; the five existing foundation migrations remain unchanged. Validate it against a disposable local Supabase database before any shared environment. It creates security-definer functions with an empty `search_path`, fully qualified objects, authenticated-only execute grants, and row locks for fish population and feed inventory transactions. The API uses the signed-in user's Supabase client so tenant RLS is exercised; it does not take `farm_id` from request data.
 
-The operations migration has not been applied to any connected Supabase project. The current development environment has neither `supabase` nor `psql` installed, so its database-side contract tests could not be executed during this milestone.
+Migrations 006–010 have not been applied to any connected Supabase project. This environment has neither the Supabase CLI nor `psql`; Docker is installed but its daemon is not running. Database-side contract tests are committed but have not been executed. See `docs/production-costing.md` and `docs/testing.md`.

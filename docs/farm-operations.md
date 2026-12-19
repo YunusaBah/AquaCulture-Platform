@@ -8,13 +8,13 @@ The farm operations area is available inside `/farm`. It uses the existing Expre
 - `stocking_events`, `mortality_events`, `harvest_events`: immutable source records for adding/removing fish.
 - `operational_population_movements`: append-only signed quantity ledger. Current count is the sum of movement deltas per farm, pond and species.
 - `population_adjustments`: reasoned correction records. The adjustment RPC adds its own signed ledger entry under a pond row lock; users never set a computed count.
-- `feed_inventory` and `feeding_events`: farm-scoped inventory and feeding history. Receiving stock is atomic; a feed event optionally decrements a matching inventory item in the same transaction.
+- `feed_purchase_lots`, `feed_consumption_lots`, and `feeding_events`: purchase-lot inventory and feeding history. FIFO consumption is atomic and valued from each eligible lot. A separate manual route records an explicitly uncosted event and marks affected batch costs incomplete.
 - `water_quality_readings`, `water_quality_thresholds`: timestamped readings and per-farm configured ranges. Metrics without a configured threshold show no warning claim.
 - All operational tables have farm foreign keys, RLS and farm/date query indexes. Event records retain timestamps, creator IDs and audit log entries.
 
 Operational event history is append-only in this release. Correct a fish count with an auditable population adjustment. Corrections to financial or descriptive event details should be represented by a new correction workflow before enabling event edits; do not update the ledger directly.
 
-Typical write bodies use camelCase: species accepts `commonName`, `scientificName`, `description`, and `farmingNotes`; stocking accepts `pondId`, `speciesId`, positive integer `quantity`, ISO `stockedAt`, optional `initialAverageWeightG` and `supplier`, and nonnegative `purchaseCost`; feeding accepts `pondId`, `feedType`, positive `quantity`, `unit`, ISO `fedAt`, `cost`, `observations`, and optional `inventoryId`; water readings accept `pondId`, ISO `measuredAt`, one or more metric values, and `observations`; mortality accepts pond/species IDs, positive integer quantity, ISO `occurredAt`, `suspectedCause`, and `observations`; harvest accepts pond/species IDs, positive integer quantity, ISO `harvestedAt`, and `notes`. Inventory receipts accept feed type, unit, positive quantity, and nonnegative unit cost. Population adjustments accept pond/species IDs, nonzero signed `quantityDelta`, and a reason.
+Typical write bodies use camelCase: species accepts `commonName`, `scientificName`, `description`, and `farmingNotes`; stocking accepts `pondId`, `speciesId`, positive integer `quantity`, ISO `stockedAt`, optional `initialAverageWeightG` and `supplier`, and nonnegative `purchaseCost`; FIFO feeding accepts `pondId`, `feedName`, `feedType`, positive `quantity`, mass or litre `unit`, ISO `fedAt`, observations, and an optional `batchId`. It does not accept a client-supplied cost. Manual feeding has a separate route and is explicitly uncosted. Feed-lot receipts accept package name/type, package size and unit, package count, package price, purchase date and optional supplier/lot details. Water readings accept `pondId`, ISO `measuredAt`, one or more metric values, and `observations`; mortality accepts pond/species IDs, positive integer quantity, ISO `occurredAt`, `suspectedCause`, and `observations`; harvest accepts pond/species IDs, positive integer quantity, ISO `harvestedAt`, and `notes`. Population adjustments accept pond/species IDs, nonzero signed `quantityDelta`, and a reason.
 
 ## API
 
@@ -25,8 +25,11 @@ Every route below requires `Authorization: Bearer <Supabase access token>`. List
 | GET, POST | `/api/v1/farm/operations/species` | List or create species |
 | PATCH, POST | `/api/v1/farm/operations/species/:id` and `/:id/deactivate` | Edit or deactivate species |
 | GET, POST | `/api/v1/farm/operations/stocking` | Stocking history and atomic stocking transaction |
-| GET, POST | `/api/v1/farm/operations/feeding` | Feeding history and inventory-aware feeding transaction |
-| GET, POST | `/api/v1/farm/operations/inventory` | List inventory and atomically receive more stock |
+| GET, POST | `/api/v1/farm/operations/feeding` | Feeding history and FIFO lot-valued feeding transaction |
+| POST | `/api/v1/farm/operations/feeding/manual` | Record explicitly uncosted feeding; affected batches become incomplete |
+| GET | `/api/v1/farm/operations/inventory` | Read legacy pooled inventory summary |
+| POST | `/api/v1/farm/operations/inventory` | Retired; returns `410 Gone`; use feed-lot receipt |
+| GET, POST | `/api/v1/farm/operations/feed-lots` | List and receive package-level feed purchase lots |
 | GET, POST | `/api/v1/farm/operations/water-quality` | Readings and measurement creation |
 | GET, PUT | `/api/v1/farm/operations/water-quality/thresholds` | Read or configure farm metric thresholds |
 | GET, POST | `/api/v1/farm/operations/mortality` | Mortality history and validated transaction |
@@ -62,7 +65,7 @@ Platform administrators do not gain farm membership from their platform role. Ma
 
 Population is computed as stocking minus mortality and harvest plus or minus audited adjustments. The stock, mortality, harvest and adjustment RPCs lock the pond row before checking and appending the movement. That serializes simultaneous count changes and prevents a negative balance. Population adjustments require a nonzero signed delta and a reason.
 
-Inventory receipts add to an existing farm/feed/unit balance atomically. Feeding can omit inventory tracking for a manual record, or choose an inventory item. When selected, the database locks that inventory row, verifies matching feed type and unit and sufficient quantity, subtracts stock and inserts the feeding event in one transaction. Failure rolls back both changes. Unit conversions are not implicit.
+Feed-lot receipt records package price and a normalized quantity. Kilograms, grams and pounds are normalized to kilograms; litres remain a separate unit because feed density is not assumed. FIFO feeding locks the pond and eligible lots, verifies compatible feed attributes and sufficient stock, decrements lot balances and writes the event, lot consumption, allocations and cost ledger in one transaction. Failure rolls back the transaction. The legacy pooled-inventory receipt endpoint is retired; its read endpoint remains for compatibility while old stock is reviewed.
 
 ## Water thresholds
 
@@ -106,7 +109,7 @@ New costing endpoints (all require the current farm access token and existing pe
 | GET | `/api/v1/farm/operations/production-costs/harvest` | Harvest records with recorded cost and weight |
 | POST | `/api/v1/farm/operations/production-costs/expenses` | Add a direct batch expense |
 
-The farm operations UI includes a production costing summary and lot receipt form. Values are displayed in GMD. The dashboard currently provides batch and lot tables; time-series charts, cost-per-kg batch rollups, farm-overhead allocation, and cross-pond expense allocation are not included in this release.
+The farm operations UI includes a production costing summary, lot receipt form, direct batch expense form, FIFO feeding form and explicit uncosted feeding form. Values are displayed in GMD. The dashboard currently provides batch and lot tables; time-series charts, farm-overhead allocation, and cross-pond expense allocation are not included in this release.
 
 Run `npm test`, `npm run lint`, `npm run build`, `npm --prefix apps/api audit`, `npm --prefix apps/web audit`, and `supabase test db` against a disposable local Supabase database. The pgTAP costing checks verify schema security, function privileges and constraints. Runtime FIFO/concurrency tests require the local database environment; do not use the linked/production project for migration validation.
 
