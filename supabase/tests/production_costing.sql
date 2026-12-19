@@ -1,6 +1,6 @@
 -- Run with `supabase test db` against an isolated local database after migrations.
 begin;
-select plan(55);
+select plan(69);
 
 select ok((select relrowsecurity from pg_class where oid='public.production_batches'::regclass),'batches have RLS');
 select ok((select relrowsecurity from pg_class where oid='public.feed_purchase_lots'::regclass),'feed lots have RLS');
@@ -48,7 +48,7 @@ select ok(not has_table_privilege('authenticated','public.stocking_events','SELE
 select ok(not exists(select 1 from pg_attribute where attrelid='public.farm_feeding_events_operational'::regclass and attname='cost' and not attisdropped),'operational feeding view does not expose feed cost');
 select ok(not exists(select 1 from pg_attribute where attrelid='public.farm_stocking_events_operational'::regclass and attname='purchase_cost' and not attisdropped),'operational stocking view hides fingerling purchase cost');
 select ok(not exists(select 1 from pg_attribute where attrelid='public.farm_harvest_events_operational'::regclass and attname in ('production_cost','selling_price_per_kg') and not attisdropped),'operational harvest view hides financial columns');
-select ok(exists(select 1 from pg_policy where polrelid='public.ponds'::regclass and polname='ponds_permission_write'),'pond RLS supports explicit delegated pond permission');
+select ok(exists(select 1 from pg_policy where polrelid='public.ponds'::regclass and polname in ('ponds_insert_manage','ponds_update_manage','ponds_delete_manage')),'pond RLS supports explicit delegated pond permission');
 select ok(has_function_privilege('anon','public.accept_farm_staff_invitation()','execute') is false,'anonymous users cannot accept staff invitations');
 select ok((select relrowsecurity from pg_class where oid='public.production_expense_corrections'::regclass),'expense corrections have RLS');
 select ok(not has_table_privilege('authenticated','public.production_expense_corrections','INSERT') and not has_table_privilege('authenticated','public.production_expense_corrections','UPDATE') and not has_table_privilege('authenticated','public.production_expense_corrections','DELETE'),'expense corrections are append-only to API users');
@@ -57,6 +57,21 @@ select ok(exists(select 1 from pg_constraint where conrelid='public.production_e
 select ok((select prosecdef and coalesce(array_to_string(proconfig,','),'') like '%search_path=%' from pg_proc where oid='public.reverse_production_expense(uuid,numeric,text,uuid)'::regprocedure),'expense reversal RPC has fixed search path');
 select ok(has_function_privilege('authenticated','public.reverse_production_expense(uuid,numeric,text,uuid)','execute'),'authenticated role can request owner-authorized expense correction');
 select ok(not has_function_privilege('anon','public.reverse_production_expense(uuid,numeric,text,uuid)','execute'),'anonymous users cannot reverse expenses');
+
+select ok((select reloptions @> array['security_invoker=true'] from pg_class where oid='public.farm_feed_inventory_operational'::regclass),'farm_feed_inventory_operational uses invoker security');
+select ok(not has_table_privilege('anon','public.farm_feed_inventory_operational','SELECT'),'farm_feed_inventory_operational is not readable by anonymous users');
+select ok((select reloptions @> array['security_invoker=true'] from pg_class where oid='public.farm_feeding_events_financial'::regclass),'farm_feeding_events_financial uses invoker security');
+select ok(not has_table_privilege('anon','public.farm_feeding_events_financial','SELECT'),'farm_feeding_events_financial is not readable by anonymous users');
+select ok((select reloptions @> array['security_invoker=true'] from pg_class where oid='public.farm_feeding_events_operational'::regclass),'farm_feeding_events_operational uses invoker security');
+select ok(not has_table_privilege('anon','public.farm_feeding_events_operational','SELECT'),'farm_feeding_events_operational is not readable by anonymous users');
+select ok((select reloptions @> array['security_invoker=true'] from pg_class where oid='public.farm_harvest_events_financial'::regclass),'farm_harvest_events_financial uses invoker security');
+select ok(not has_table_privilege('anon','public.farm_harvest_events_financial','SELECT'),'farm_harvest_events_financial is not readable by anonymous users');
+select ok((select reloptions @> array['security_invoker=true'] from pg_class where oid='public.farm_harvest_events_operational'::regclass),'farm_harvest_events_operational uses invoker security');
+select ok(not has_table_privilege('anon','public.farm_harvest_events_operational','SELECT'),'farm_harvest_events_operational is not readable by anonymous users');
+select ok((select reloptions @> array['security_invoker=true'] from pg_class where oid='public.farm_stocking_events_financial'::regclass),'farm_stocking_events_financial uses invoker security');
+select ok(not has_table_privilege('anon','public.farm_stocking_events_financial','SELECT'),'farm_stocking_events_financial is not readable by anonymous users');
+select ok((select reloptions @> array['security_invoker=true'] from pg_class where oid='public.farm_stocking_events_operational'::regclass),'farm_stocking_events_operational uses invoker security');
+select ok(not has_table_privilege('anon','public.farm_stocking_events_operational','SELECT'),'farm_stocking_events_operational is not readable by anonymous users');
 
 select * from finish();
 rollback;
