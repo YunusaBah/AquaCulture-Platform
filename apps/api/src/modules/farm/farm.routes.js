@@ -1,6 +1,7 @@
 const express=require('express');
 const {z}=require('zod');
 const {requireAuth}=require('../../middleware/auth.middleware');
+const {getAdminSupabase}=require('../../config/supabase');
 
 const router=express.Router();
 const profileSchema=z.object({
@@ -82,7 +83,8 @@ router.post('/ponds',async(req,res,next)=>{
   const b=body.data;
   const {data,error}=await req.auth.supabase.from('ponds').insert({farm_id:membership.farm_id,name:b.name,pond_type:b.pondType??null,area_m2:b.areaM2??null,capacity:b.capacity??null,water_source:b.waterSource??null,notes:b.notes??null,created_by:req.auth.user.id}).select('id,name,pond_type,area_m2,capacity,water_source,status,notes,created_at').single();
   if(error){if(error.code==='23505')return res.status(409).json({success:false,message:'A pond with this name already exists in your farm.'});throw error;}
-  await req.auth.supabase.from('audit_logs').insert({farm_id:membership.farm_id,actor_user_id:req.auth.user.id,action:'POND_CREATED',entity_type:'pond',entity_id:data.id,metadata:{name:data.name}});
+  const {error:auditError}=await getAdminSupabase().from('audit_logs').insert({farm_id:membership.farm_id,actor_user_id:req.auth.user.id,action:'POND_CREATED',entity_type:'pond',entity_id:data.id,metadata:{name:data.name}});
+  if(auditError)console.error('Pond audit log could not be recorded:',auditError.message);
   return res.status(201).json({success:true,pond:toPond(data)});
  }catch(error){return next(error);}
 });
