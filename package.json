@@ -1,0 +1,12 @@
+{
+  "name":"aquaculture-platform",
+  "version":"1.0.0",
+  "private":true,
+  "scripts":{
+    "dev:api":"npm --prefix apps/api run dev",
+    "dev:web":"npm --prefix apps/web run dev",
+    "build":"npm --prefix apps/web run build",
+    "lint":"npm --prefix apps/web run lint",
+    "test":"npm --prefix apps/api run test"
+  }
+}

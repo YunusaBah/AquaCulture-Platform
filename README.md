@@ -1,34 +1,35 @@
 # AquaCulture Platform
 
-A multi-tenant aquaculture farm management and fish harvest marketplace.
+A multi-tenant aquaculture farm management platform and fish harvest marketplace.
 
-## Project Vision
+## Structure
+- `apps/web`: React + Vite public website and future authenticated workspaces.
+- `apps/api`: Express API and server-side Supabase integration.
+- `supabase/migrations`: version-controlled PostgreSQL schema and RLS.
+- `docs`: architecture, permissions and workflows.
 
-AquaCulture is a shared platform that allows multiple independent fish farms to manage their operations while connecting with customers through a public fish harvest marketplace.
+## Requirements
+Node.js 22.18+ and npm 10+.
 
-## Main Components
+## Local setup
+```powershell
+npm install --prefix apps/api
+npm install --prefix apps/web
+Copy-Item apps/api/.env.example apps/api/.env
+npm run dev:api
+# In another terminal:
+npm run dev:web
+```
 
-- Public Website
-- Platform Administration
-- Farm Management
-- User and Permission Management
-- Aquaculture Operations
-- Custom Form Builder
-- Harvest Management
-- Fish Marketplace
-- Customer Orders
+Configure `apps/api/.env` with the Supabase URL, publishable key and server-only secret key. Configure `apps/web/.env` using `apps/web/.env.example` with the project URL, publishable key and API base URL. The web app must only receive the publishable key; never put a Supabase secret/service-role key in browser code or commit an environment file.
 
-## Technology Stack
+The platform administrator console is available at `http://localhost:5173/admin`. Administrator accounts must be provisioned by a trusted operator; public sign-up and self-assignment of platform roles are not available. The authenticated farm workspace is available at `http://localhost:5173/farm`; it requires an owner/member account created through the approved farm onboarding process.
 
-- JavaScript
-- React
-- Vite
-- Bootstrap 5
-- Node.js
-- Express
-- Supabase PostgreSQL
-- Supabase Authentication
+Web: http://localhost:5173  
+API: http://localhost:5000  
+Health: http://localhost:5000/api/v1/health/live
 
-## Development Status
+Apply migrations only to the dedicated AquaCulture Supabase project after reviewing the SQL and confirming the target project.
 
-Initial project setup.
+## Milestone status
+The platform includes public application intake, tenant/membership tables, RLS, API health/authentication and an authenticated farm workspace. Farm operations include species, stocking, feeding and inventory, water quality, mortality, harvest, pond population and operational reports. See [farm operations documentation](docs/farm-operations.md) for migration handling, API reference and manual verification steps. Finance, staff invitations/permission management, marketplace ordering and production deployment remain separate work.
