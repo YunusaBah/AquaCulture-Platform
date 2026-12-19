@@ -47,7 +47,10 @@ function FarmPage(){
   }catch(e){setError(e.code==='FARM_MEMBERSHIP_REQUIRED'?'Your account is signed in, but it is not yet connected to an active farm. Ask the platform administrator or farm owner to complete your invitation.':e.message)}
   finally{setBusy(false)}
  },[request,session])
- useEffect(()=>{load()},[load])
+ useEffect(()=>{
+  const timer=window.setTimeout(()=>{void load()},0)
+  return ()=>window.clearTimeout(timer)
+ },[load])
 
  async function signIn(e){e.preventDefault();setBusy(true);setError('');try{const {error:authError}=await supabase.auth.signInWithPassword({email:email.trim(),password});if(authError)throw authError;setPassword('')}catch(e){setError(e.message||'Sign-in failed.')}finally{setBusy(false)}}
  async function saveProfile(e){e.preventDefault();setBusy(true);setError('');setNotice('');try{await request('/profile',{method:'PATCH',body:JSON.stringify({...profile,contactEmail:profile.contactEmail.trim()||null,contactPhone:profile.contactPhone.trim()||null})});setNotice('Farm profile saved.');await load()}catch(e){setError(e.message)}finally{setBusy(false)}}
