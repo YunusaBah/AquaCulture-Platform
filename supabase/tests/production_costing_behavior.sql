@@ -23,7 +23,7 @@ select public.record_stocking('d2000000-0000-4000-8000-000000000001','e2000000-0
 select public.record_stocking('d2000000-0000-4000-8000-000000000001','e2000000-0000-4000-8000-000000000001',70,now()-interval '1 day',null,'test',0);
 select public.record_stocking('d2000000-0000-4000-8000-000000000001','e2000000-0000-4000-8000-000000000001',1,now()+interval '1 day',null,'test',0);
 
-select public.receive_feed_lot('Pellet','Floating',null,'Standard',1,'kg',1,10.01,now(),null,'FIFO-1',null);
+select public.receive_feed_lot('Pellet','Floating',null,'Standard',1,'kg',1,10.01,now()-interval '1 minute',null,'FIFO-1',null;
 select public.receive_feed_lot('Pellet','Floating',null,'Standard',1000,'g',1,20.00,now(),null,'FIFO-2',null);
 select public.record_costed_feeding('d2000000-0000-4000-8000-000000000001','Pellet','Floating',1.5,'kg',now(),'FIFO-TEST-1',null,'Standard',null);
 
