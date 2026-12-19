@@ -101,7 +101,7 @@ returns boolean language sql stable security definer set search_path='' as $$
       )
    )
   )
- );
+ )
 $$;
 
 revoke all on function private.batch_has_unresolved_cost_history(uuid) from public,anon,authenticated,service_role;
