@@ -1,6 +1,6 @@
 -- Run with `supabase test db` against a disposable local database after migrations.
 begin;
-select plan(22);
+select plan(23);
 
 select ok((select relrowsecurity from pg_class where oid='public.fish_species'::regclass),'fish species has RLS');
 select ok((select relrowsecurity from pg_class where oid='public.feed_inventory'::regclass),'feed inventory has RLS');
