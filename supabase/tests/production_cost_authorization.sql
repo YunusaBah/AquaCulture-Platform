@@ -1,7 +1,7 @@
 -- Financial report authorization regression cases.
 -- Run only with `supabase test db` against a disposable local database.
 begin;
-select plan(11);
+select plan(15);
 
 -- Isolated identities and farms are rolled back at the end of this test.
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,created_at,updated_at)
@@ -89,6 +89,11 @@ select ok(not has_function_privilege('anon',
 select ok(not has_function_privilege('anon',
  'public.receive_feed_lot(text,text,text,text,numeric,text,numeric,numeric,timestamptz,text,text)','execute'),
  'anonymous users cannot execute the legacy feed receipt overload');
+
+select ok(exists(select 1 from pg_policy where polrelid='public.farm_applications'::regclass and polname='farm_applications_client_deny' and polqual='false'::pg_node_tree),'farm applications explicitly deny client roles');
+select ok(exists(select 1 from pg_policy where polrelid='public.application_payments'::regclass and polname='application_payments_client_deny' and polqual='false'::pg_node_tree),'application payments explicitly deny client roles');
+select ok(not has_table_privilege('anon','public.farm_applications','SELECT') and not has_table_privilege('anon','public.application_payments','SELECT'),'anonymous clients cannot read application or payment records');
+select ok(not has_table_privilege('authenticated','public.farm_applications','SELECT') and not has_table_privilege('authenticated','public.application_payments','SELECT'),'signed-in clients cannot read application or payment records');
 
 select * from finish();
 rollback;
