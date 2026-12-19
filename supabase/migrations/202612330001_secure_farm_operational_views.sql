@@ -144,31 +144,45 @@ grant execute on function private.farm_harvest_events_operational_rows() to auth
 grant execute on function private.farm_stocking_events_financial_rows() to authenticated;
 grant execute on function private.farm_stocking_events_operational_rows() to authenticated;
 
-create or replace view public.farm_feed_inventory_operational
+drop view public.farm_feed_inventory_operational;
+
+create view public.farm_feed_inventory_operational
 with (security_invoker = true, security_barrier = true)
 as select * from private.farm_feed_inventory_operational_rows();
 
-create or replace view public.farm_feeding_events_financial
+drop view public.farm_feeding_events_financial;
+
+create view public.farm_feeding_events_financial
 with (security_invoker = true, security_barrier = true)
 as select * from private.farm_feeding_events_financial_rows();
 
-create or replace view public.farm_feeding_events_operational
+drop view public.farm_feeding_events_operational;
+
+create view public.farm_feeding_events_operational
 with (security_invoker = true, security_barrier = true)
 as select * from private.farm_feeding_events_operational_rows();
 
-create or replace view public.farm_harvest_events_financial
+drop view public.farm_harvest_events_financial;
+
+create view public.farm_harvest_events_financial
 with (security_invoker = true, security_barrier = true)
 as select * from private.farm_harvest_events_financial_rows();
 
-create or replace view public.farm_harvest_events_operational
+drop view public.farm_harvest_events_operational;
+
+create view public.farm_harvest_events_operational
 with (security_invoker = true, security_barrier = true)
 as select * from private.farm_harvest_events_operational_rows();
 
-create or replace view public.farm_stocking_events_financial
+drop view public.farm_stocking_events_financial;
+
+create view public.farm_stocking_events_financial
 with (security_invoker = true, security_barrier = true)
 as select * from private.farm_stocking_events_financial_rows();
 
-create or replace view public.farm_stocking_events_operational
+drop view public.farm_stocking_events_operational;
+
+create view public.farm_stocking_events_operational
 with (security_invoker = true, security_barrier = true)
 as select * from private.farm_stocking_events_operational_rows();
 
