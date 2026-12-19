@@ -23,7 +23,7 @@ npm run dev:web
 
 Configure `apps/api/.env` with the Supabase URL, publishable key and server-only secret key. Configure `apps/web/.env` using `apps/web/.env.example` with the project URL, publishable key and API base URL. The web app must only receive the publishable key; never put a Supabase secret/service-role key in browser code or commit an environment file.
 
-The platform administrator console is available at `http://localhost:5173/admin`. Administrator accounts must be provisioned by a trusted operator; public sign-up and self-assignment of platform roles are not available.
+The platform administrator console is available at `http://localhost:5173/admin`. Administrator accounts must be provisioned by a trusted operator; public sign-up and self-assignment of platform roles are not available. The authenticated farm workspace is available at `http://localhost:5173/farm`; it requires an owner/member account created through the approved farm onboarding process.
 
 Web: http://localhost:5173  
 API: http://localhost:5000  
@@ -32,4 +32,4 @@ Health: http://localhost:5000/api/v1/health/live
 Apply migrations only to the dedicated AquaCulture Supabase project after reviewing the SQL and confirming the target project.
 
 ## Milestone status
-This foundation includes public application intake, tenant/membership tables, initial RLS, API health/authentication foundation and public website. Farm operations, administrator review tools, payment verification, owner provisioning, marketplace ordering and production deployment remain subsequent milestones.
+This foundation includes public application intake, tenant/membership tables, initial RLS, API health/authentication foundation and public website. The current farm workspace provides authenticated tenant access, farm profile updates and owner-managed pond records. Stocking, feeding, water quality, mortality, harvest, inventory, finance, staff delegation, marketplace ordering and production deployment remain subsequent milestones.
