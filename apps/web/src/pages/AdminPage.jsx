@@ -51,7 +51,13 @@ function AdminPage() {
     finally { setBusy(false) }
   }, [filter, request, session])
 
-  useEffect(() => { loadApplications() }, [loadApplications])
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void loadApplications()
+    }, 0)
+
+    return () => window.clearTimeout(timer)
+  }, [loadApplications])
 
   async function signIn(event) {
     event.preventDefault(); setBusy(true); setNotice('')
