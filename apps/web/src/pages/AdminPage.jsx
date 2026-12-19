@@ -7,7 +7,6 @@ const STATUSES = ['PENDING', 'AWAITING_PAYMENT', 'PAYMENT_REVIEW', 'APPROVED', '
 
 function AdminPage() {
   const [session, setSession] = useState(null)
-  const [configError, setConfigError] = useState(false)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [notice, setNotice] = useState('')
@@ -20,7 +19,7 @@ function AdminPage() {
   const [paymentForm, setPaymentForm] = useState({ amount: '', currency: 'GMD', paymentMethod: '', paymentReference: '' })
 
   useEffect(() => {
-    if (!supabase) { setConfigError(true); return undefined }
+    if (!supabase) return undefined
     supabase.auth.getSession().then(({ data }) => setSession(data.session))
     const { data } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession)
@@ -125,7 +124,7 @@ function AdminPage() {
     finally { setBusy(false) }
   }
 
-  if (configError) return <main className="admin-auth-shell"><div className="admin-auth-card"><h1>Admin configuration required</h1><p>Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in the web environment, then restart Vite.</p><a href="/">Return to AquaCulture</a></div></main>
+  if (!supabase) return <main className="admin-auth-shell"><div className="admin-auth-card"><h1>Admin configuration required</h1><p>Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in the web environment, then restart Vite.</p><a href="/">Return to AquaCulture</a></div></main>
   if (!session) return <main className="admin-auth-shell"><form className="admin-auth-card" onSubmit={signIn}>
     <a href="/" className="admin-back"><i className="bi bi-arrow-left me-2" />AquaCulture</a>
     <div className="admin-lock"><i className="bi bi-shield-lock" /></div><h1>Platform administration</h1>
