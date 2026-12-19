@@ -102,7 +102,7 @@ as $$ select auth.uid() is not null and exists(
    or (permission_key='operations.write' and (coalesce((m.permissions->>'species.write')::boolean,false) or coalesce((m.permissions->>'stocking.write')::boolean,false) or coalesce((m.permissions->>'feeding.write')::boolean,false) or coalesce((m.permissions->>'inventory.write')::boolean,false) or coalesce((m.permissions->>'mortality.write')::boolean,false) or coalesce((m.permissions->>'water_quality.write')::boolean,false) or coalesce((m.permissions->>'harvest.write')::boolean,false)))
    or (permission_key='operations.manage' and (coalesce((m.permissions->>'species.write')::boolean,false) or coalesce((m.permissions->>'inventory.write')::boolean,false) or coalesce((m.permissions->>'water_quality.manage')::boolean,false)))
    or (permission_key like '%.read' and coalesce((m.permissions->>'reports.read')::boolean,false))
-); $$;
+) $$;
 revoke all on function private.has_farm_permission(uuid,text) from public,anon;
 grant execute on function private.has_farm_permission(uuid,text) to authenticated;
 create policy audit_logs_operations_read on public.audit_logs for select to authenticated
