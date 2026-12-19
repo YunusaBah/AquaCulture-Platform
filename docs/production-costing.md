@@ -29,17 +29,20 @@ All endpoints require a bearer token and the relevant farm permission:
 | POST | `/api/v1/farm/operations/feeding` | `feeding.write` | Consume FIFO lots and allocate cost |
 | POST | `/api/v1/farm/operations/feeding/manual` | `feeding.write` | Record explicitly uncosted feed use and flag affected batch costs incomplete |
 | GET | `/api/v1/farm/operations/feeding/:id/lots` | `feeding.read` | Show lot-level consumption |
-| GET | `/api/v1/farm/operations/production-costs` | `reports.read` | List batch summaries; optional `pondId` filter |
+| GET | `/api/v1/farm/operations/production-costs` | `financial_reports.read` | List batch summaries; optional `pondId` filter |
 | GET | `/api/v1/farm/operations/production-costs/daily?day=YYYY-MM-DD` | `reports.read` | List actual feeding costs for one day; optional `pondId` |
-| GET | `/api/v1/farm/operations/production-costs/period?from=...&to=...&granularity=day|week|month` | `reports.read` | Aggregate ledger entries by transaction date; maximum two-year interval |
-| GET | `/api/v1/farm/operations/production-costs/reconciliation` | `reports.read` | List feed-lot and complete-batch discrepancies without auto-adjustments |
-| GET | `/api/v1/farm/operations/production-costs/export.csv` | `reports.read` | Export up to 500 batch summaries as CSV |
-| GET | `/api/v1/farm/operations/production-costs/mortality` | `reports.read` | List mortality events with cohort allocations and completeness |
-| GET | `/api/v1/farm/operations/production-costs/harvest` | `reports.read` | List harvest cost, weight, cost/fish and cost/kg |
+| GET | `/api/v1/farm/operations/production-costs/period?from=...&to=...&granularity=day|week|month` | `financial_reports.read` | Aggregate ledger entries by transaction date; maximum two-year interval |
+| GET | `/api/v1/farm/operations/production-costs/reconciliation` | `financial_reports.read` | List feed-lot and complete-batch discrepancies without auto-adjustments |
+| GET | `/api/v1/farm/operations/production-costs/export.csv` | `financial_reports.read` | Export up to 500 batch summaries as CSV |
+| GET | `/api/v1/farm/operations/production-costs/mortality` | `financial_reports.read` | List mortality events with cohort allocations and completeness |
+| GET | `/api/v1/farm/operations/production-costs/harvest` | `financial_reports.read` | List harvest cost, weight, cost/fish and cost/kg |
 | POST | `/api/v1/farm/operations/production-costs/expenses` | `production_cost.write` | Add a direct batch expense |
+| GET | `/api/v1/farm/operations/production-costs/expenses` | `financial_reports.read` | Paginated expense history with correction records and optional filters |
+| POST | `/api/v1/farm/operations/production-costs/expenses/:id/reversals` | `production_cost.write` | Append a signed, idempotent reversal while the batch cost is complete and untransferred |
+| GET | `/api/v1/farm/operations/production-costs/expenses/export.csv` | `financial_reports.read` | Export up to 500 expenses and their reversal entries |
 
 ## Known gaps
 
-This is not a complete farm accounting system. Shared pond expenses, configurable overhead allocation, purchase payment status, sales/profit reporting, cash-ledger reconciliation, financial corrections, feed-conversion ratios and the requested trend charts are not implemented. A limited lot/batch reconciliation readout and batch-summary CSV export are available; they do not reconcile cash or revenue. There is no reliable sales ledger yet, so a selling price on harvest is informational and does not establish realized revenue or profit. Database behavior and concurrency still require execution against a disposable local Supabase/PostgreSQL environment.
+This is not a complete farm accounting system. Shared pond expenses, configurable overhead allocation, purchase payment status, sales/profit reporting, cash-ledger reconciliation and feed-conversion ratios are not implemented. Expense corrections are append-only signed reversals with an idempotency key. For safety, an expense can only be reversed while its batch cost is complete, open, and has no mortality or harvest transfers. After production cost has been allocated to mortality or harvest, correction requires a more detailed reallocation workflow. The reconciliation readout and CSV exports do not reconcile cash or revenue. Harvest selling price is informational and does not establish realized revenue or profit. Database behavior and concurrency still require execution against a disposable local Supabase/PostgreSQL environment.
 
 The pre-costing pooled inventory receipt, feeding and mortality/harvest RPCs have had authenticated execution revoked. Pooled inventory receipt API calls return `410 Gone`; callers must use feed-lot receipts. Manual feeding remains available through its explicit uncosted route.

@@ -1,6 +1,6 @@
 -- Run with `supabase test db` against an isolated local database after migrations.
 begin;
-select plan(30);
+select plan(55);
 
 select ok((select relrowsecurity from pg_class where oid='public.production_batches'::regclass),'batches have RLS');
 select ok((select relrowsecurity from pg_class where oid='public.feed_purchase_lots'::regclass),'feed lots have RLS');
@@ -32,6 +32,31 @@ select ok((select reloptions @> array['security_invoker=true'] from pg_class whe
 select ok((select prosecdef and coalesce(array_to_string(proconfig,','),'') like '%search_path=%' from pg_proc where oid='public.get_production_cost_period(timestamp with time zone,timestamp with time zone,text,uuid)'::regprocedure),'period report RPC has fixed search path');
 select ok(has_function_privilege('authenticated','public.get_production_cost_period(timestamp with time zone,timestamp with time zone,text,uuid)','execute'),'authenticated can read bounded production cost periods');
 select ok(not has_function_privilege('anon','public.get_production_cost_period(timestamp with time zone,timestamp with time zone,text,uuid)','execute'),'anonymous users cannot read production cost periods');
+select ok((select relrowsecurity from pg_class where oid='public.farm_staff_invitations'::regclass),'staff invitations have RLS');
+select ok((select relrowsecurity from pg_class where oid='public.water_change_schedules'::regclass),'water schedules have RLS');
+select ok((select relrowsecurity from pg_class where oid='public.water_change_events'::regclass),'water change history has RLS');
+select ok(not has_table_privilege('authenticated','public.farm_memberships','INSERT') and not has_table_privilege('authenticated','public.farm_memberships','UPDATE') and not has_table_privilege('authenticated','public.farm_memberships','DELETE'),'authenticated cannot write memberships directly');
+select ok(not has_table_privilege('authenticated','public.farm_staff_invitations','INSERT') and not has_table_privilege('authenticated','public.farm_staff_invitations','UPDATE'),'authenticated cannot write invitations directly');
+select ok(has_function_privilege('authenticated','public.create_farm_staff_invitation(text,public.farm_member_role,jsonb)','execute'),'authenticated may request owner-checked staff invitations');
+select ok(has_function_privilege('authenticated','public.accept_farm_staff_invitation()','execute'),'authenticated invitees may accept their own invitations');
+select ok((select prosecdef and coalesce(array_to_string(proconfig,','),'') like '%search_path=%' from pg_proc where oid='public.save_water_change_schedule(uuid,integer,timestamp with time zone)'::regprocedure),'schedule RPC has fixed search path');
+select ok((select prosecdef and coalesce(array_to_string(proconfig,','),'') like '%search_path=%' from pg_proc where oid='public.record_water_change(uuid,timestamp with time zone,numeric,numeric,text)'::regprocedure),'water change RPC has fixed search path');
+select ok((select prosecdef and coalesce(array_to_string(proconfig,','),'') like '%search_path=%' from pg_proc where oid='public.get_water_management_summary()'::regprocedure),'water alerts RPC has fixed search path');
+select ok((select prosecdef and coalesce(array_to_string(proconfig,','),'') like '%search_path=%' from pg_proc where oid='public.get_farm_dashboard(timestamp with time zone,timestamp with time zone,uuid)'::regprocedure),'dashboard RPC has fixed search path');
+select ok(not has_table_privilege('authenticated','public.feeding_events','SELECT'),'feeding source costs are not directly selectable');
+select ok(not has_table_privilege('authenticated','public.stocking_events','SELECT'),'stocking purchase costs are not directly selectable');
+select ok(not exists(select 1 from pg_attribute where attrelid='public.farm_feeding_events_operational'::regclass and attname='cost' and not attisdropped),'operational feeding view does not expose feed cost');
+select ok(not exists(select 1 from pg_attribute where attrelid='public.farm_stocking_events_operational'::regclass and attname='purchase_cost' and not attisdropped),'operational stocking view hides fingerling purchase cost');
+select ok(not exists(select 1 from pg_attribute where attrelid='public.farm_harvest_events_operational'::regclass and attname in ('production_cost','selling_price_per_kg') and not attisdropped),'operational harvest view hides financial columns');
+select ok(exists(select 1 from pg_policy where polrelid='public.ponds'::regclass and polname='ponds_permission_write'),'pond RLS supports explicit delegated pond permission');
+select ok(has_function_privilege('anon','public.accept_farm_staff_invitation()','execute') is false,'anonymous users cannot accept staff invitations');
+select ok((select relrowsecurity from pg_class where oid='public.production_expense_corrections'::regclass),'expense corrections have RLS');
+select ok(not has_table_privilege('authenticated','public.production_expense_corrections','INSERT') and not has_table_privilege('authenticated','public.production_expense_corrections','UPDATE') and not has_table_privilege('authenticated','public.production_expense_corrections','DELETE'),'expense corrections are append-only to API users');
+select ok(exists(select 1 from pg_constraint where conrelid='public.production_cost_ledger'::regclass and conname='production_cost_ledger_amount_sign_check'),'signed amounts are limited to adjustment entries');
+select ok(exists(select 1 from pg_constraint where conrelid='public.production_expense_corrections'::regclass and contype='u' and pg_get_constraintdef(oid) like '%idempotency_key%'),'expense correction requests are idempotent per farm');
+select ok((select prosecdef and coalesce(array_to_string(proconfig,','),'') like '%search_path=%' from pg_proc where oid='public.reverse_production_expense(uuid,numeric,text,uuid)'::regprocedure),'expense reversal RPC has fixed search path');
+select ok(has_function_privilege('authenticated','public.reverse_production_expense(uuid,numeric,text,uuid)','execute'),'authenticated role can request owner-authorized expense correction');
+select ok(not has_function_privilege('anon','public.reverse_production_expense(uuid,numeric,text,uuid)','execute'),'anonymous users cannot reverse expenses');
 
 select * from finish();
 rollback;

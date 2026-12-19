@@ -79,7 +79,7 @@ router.post('/ponds',async(req,res,next)=>{
  try{
   const membership=await getMembership(req);
   if(!membership)return res.status(403).json({success:false,message:'An active farm membership is required.'});
-  if(membership.role!=='OWNER')return res.status(403).json({success:false,message:'Only the farm owner can create ponds in this release.'});
+  if(membership.role!=='OWNER'&&membership.permissions?.['ponds.manage']!==true)return res.status(403).json({success:false,message:'Your farm role cannot manage ponds.'});
   const b=body.data;
   const {data,error}=await req.auth.supabase.from('ponds').insert({farm_id:membership.farm_id,name:b.name,pond_type:b.pondType??null,area_m2:b.areaM2??null,capacity:b.capacity??null,water_source:b.waterSource??null,notes:b.notes??null,created_by:req.auth.user.id}).select('id,name,pond_type,area_m2,capacity,water_source,status,notes,created_at').single();
   if(error){if(error.code==='23505')return res.status(409).json({success:false,message:'A pond with this name already exists in your farm.'});throw error;}
@@ -95,7 +95,7 @@ router.patch('/ponds/:pondId',async(req,res,next)=>{
  try{
   const membership=await getMembership(req);
   if(!membership)return res.status(403).json({success:false,message:'An active farm membership is required.'});
-  if(membership.role!=='OWNER')return res.status(403).json({success:false,message:'Only the farm owner can update ponds in this release.'});
+  if(membership.role!=='OWNER'&&membership.permissions?.['ponds.manage']!==true)return res.status(403).json({success:false,message:'Your farm role cannot manage ponds.'});
   const fields={name:'name',pondType:'pond_type',areaM2:'area_m2',capacity:'capacity',waterSource:'water_source',notes:'notes'};
   const update={};for(const [key,value] of Object.entries(body.data))update[fields[key]]=value;
   const {data,error}=await req.auth.supabase.from('ponds').update(update).eq('id',id.data).eq('farm_id',membership.farm_id)

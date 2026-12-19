@@ -7,6 +7,7 @@ const schema = z.object({
  SUPABASE_PUBLISHABLE_KEY:z.string().optional(),
  SUPABASE_SECRET_KEY:z.string().optional(),
  SUPABASE_SERVICE_ROLE_KEY:z.string().optional(),
+ SUPABASE_INVITE_REDIRECT_URL:z.string().url().optional(),
 });
 function readEnv(source=process.env){
  const parsed=schema.safeParse(source);

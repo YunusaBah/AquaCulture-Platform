@@ -14,6 +14,7 @@ Migrations live in `supabase/migrations` and must be applied in numeric/timestam
 9. `202612220001_restrict_legacy_population_rpcs.sql` — removes authenticated access to the old mortality and harvest RPCs to prevent bypassing batch-costing operations.
 
 10. `202612230001_production_reconciliation_reports.sql` — adds caller-context reconciliation views, transaction timestamps and bounded period reporting.
+11. `202612240001_staff_water_dashboard.sql` — adds owner-controlled invitations and membership RPCs, explicit financial read permissions and safe operational projections, per-pond water-change schedules/history, dashboard aggregates, and auditable expense reversals.
 
 ## Applied environment
 
@@ -40,4 +41,4 @@ Never apply these migrations to SmartCampus or the legacy AquaCulture project. K
 
 The operations migration is new and sequential; the five existing foundation migrations remain unchanged. Validate it against a disposable local Supabase database before any shared environment. It creates security-definer functions with an empty `search_path`, fully qualified objects, authenticated-only execute grants, and row locks for fish population and feed inventory transactions. The API uses the signed-in user's Supabase client so tenant RLS is exercised; it does not take `farm_id` from request data.
 
-Migrations 006–010 have not been applied to any connected Supabase project. This environment has neither the Supabase CLI nor `psql`; Docker is installed but its daemon is not running. Database-side contract tests are committed but have not been executed. See `docs/production-costing.md` and `docs/testing.md`.
+Migrations 006–011 have not been applied to any connected Supabase project. This environment has neither the Supabase CLI nor `psql`; Docker is installed but its daemon is not running. Database-side contract tests are committed but have not been executed. See `docs/production-costing.md` and `docs/testing.md`.

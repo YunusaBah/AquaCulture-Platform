@@ -10,6 +10,7 @@ The farm operations area is available inside `/farm`. It uses the existing Expre
 - `population_adjustments`: reasoned correction records. The adjustment RPC adds its own signed ledger entry under a pond row lock; users never set a computed count.
 - `feed_purchase_lots`, `feed_consumption_lots`, and `feeding_events`: purchase-lot inventory and feeding history. FIFO consumption is atomic and valued from each eligible lot. A separate manual route records an explicitly uncosted event and marks affected batch costs incomplete.
 - `water_quality_readings`, `water_quality_thresholds`: timestamped readings and per-farm configured ranges. Metrics without a configured threshold show no warning claim.
+- `water_change_schedules`, `water_change_events`: per-pond interval, next due date and append-only water-change history. Changing a schedule does not rewrite past events.
 - All operational tables have farm foreign keys, RLS and farm/date query indexes. Event records retain timestamps, creator IDs and audit log entries.
 
 Operational event history is append-only in this release. Correct a fish count with an auditable population adjustment. Corrections to financial or descriptive event details should be represented by a new correction workflow before enabling event edits; do not update the ledger directly.
@@ -32,6 +33,15 @@ Every route below requires `Authorization: Bearer <Supabase access token>`. List
 | GET, POST | `/api/v1/farm/operations/feed-lots` | List and receive package-level feed purchase lots |
 | GET, POST | `/api/v1/farm/operations/water-quality` | Readings and measurement creation |
 | GET, PUT | `/api/v1/farm/operations/water-quality/thresholds` | Read or configure farm metric thresholds |
+| GET | `/api/v1/farm/water/management` | Per-pond schedule status and latest out-of-configured-range readings |
+| PUT | `/api/v1/farm/water/change-schedules` | Create or update a pond's 1–365 day interval and last-change basis |
+| GET, POST | `/api/v1/farm/water/changes` | Paginated water-change history and record creation |
+| GET | `/api/v1/farm/dashboard` | One-year-bounded SQL aggregates and chart series; finance values require explicit access |
+| GET | `/api/v1/farm/staff` | Owner-only members, invitations and recent staff audit activity |
+| POST | `/api/v1/farm/staff/invitations` | Send a Supabase Auth invitation for a manager or worker |
+| POST | `/api/v1/farm/staff/invitations/:id/revoke` | Revoke a pending invitation; the auth account remains unable to join the farm |
+| POST | `/api/v1/farm/staff/invitations/accept` | Invitee-only database activation after Supabase Auth acceptance |
+| PUT, PATCH | `/api/v1/farm/staff/members/:userId/permissions` and `/status` | Owner-only permission and active-state management |
 | GET, POST | `/api/v1/farm/operations/mortality` | Mortality history and validated transaction |
 | GET, POST | `/api/v1/farm/operations/harvest` | Harvest history and population-reducing transaction |
 | GET | `/api/v1/farm/operations/population` | Current counts with movement history |
@@ -47,6 +57,7 @@ Owners have full access within their own farm. Managers and workers need matchin
 
 | Capability | Permission key |
 | --- | --- |
+| Manage ponds | `ponds.manage` |
 | Read catalog | `species.read` |
 | Create, edit or deactivate species | `species.write` |
 | Read or write stocking | `stocking.read`, `stocking.write` |
@@ -58,8 +69,12 @@ Owners have full access within their own farm. Managers and workers need matchin
 | Read or write harvest | `harvest.read`, `harvest.write` |
 | Read population or adjust it | `population.read`, `population.manage` |
 | Read reports and activity | `reports.read` |
+| Read financial reports | `financial_reports.read` |
+| Record direct expenses or corrections | `production_cost.write` |
 
-Platform administrators do not gain farm membership from their platform role. Marketplace customers have no operations access. No endpoint in this module creates users or changes membership permissions; workers cannot change their own role or permissions.
+Staff invitations, membership status and permission changes are only available to the farm owner. Manager and worker memberships cannot grant or edit their own permissions. Supabase Auth invitation delivery requires server-side `SUPABASE_SECRET_KEY` (or the service-role alias) and a valid project email/redirect configuration. The invitee accepts through the `/farm` login flow before their pending invitation creates an active membership.
+
+Financial data has a separate `financial_reports.read` permission. It is not inherited from `reports.read`. Safe operational database views omit feed, stocking and harvest price columns; the underlying tables are not directly selectable by authenticated users. Owners retain all access. `production_cost.write` permits expense entries and guarded reversals but does not by itself grant financial report reads.
 
 ## Population and inventory rules
 
@@ -70,6 +85,8 @@ Feed-lot receipt records package price and a normalized quantity. Kilograms, gra
 ## Water thresholds
 
 Thresholds are configured per farm and metric by a delegated manager or owner. A reading outside its configured minimum or maximum is marked for review. The application does not supply universal scientific ranges; farm operators should select ranges appropriate to species, life stage, measurement method and local expert guidance.
+
+Water-change intervals are configured per pond and can be set from 1 to 365 days. Status is `DUE_SOON` within three days, `DUE_TODAY` on the due date, or `OVERDUE` after it. Critical reading alerts report the latest reading per pond/metric only when it falls outside a farm-configured threshold. No background polling runs; the water-management view loads the summary when opened or refreshed.
 
 ## Manual workflow
 
