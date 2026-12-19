@@ -1,7 +1,7 @@
 -- Cohort-scoping cases for the historical completeness correction.
 -- Run only inside a disposable local Supabase database.
 begin;
-select plan(17);
+select plan(32);
 
 insert into public.farms(id,name,slug,location)
 values ('b3000000-0000-4000-8000-000000000001','Completeness Test Farm','completeness-test-farm','Test');
@@ -34,6 +34,68 @@ values
  ('f3000000-0000-4000-8000-000000000012','b3000000-0000-4000-8000-000000000001','d3000000-0000-4000-8000-000000000006','e3000000-0000-4000-8000-000000000001',10,now()-interval '10 days',10),
  ('f3000000-0000-4000-8000-000000000013','b3000000-0000-4000-8000-000000000001','d3000000-0000-4000-8000-000000000006','e3000000-0000-4000-8000-000000000001',10,now()-interval '2 days',10),
  ('f3000000-0000-4000-8000-000000000014','b3000000-0000-4000-8000-000000000001','d3000000-0000-4000-8000-000000000001','e3000000-0000-4000-8000-000000000001',10,now()-interval '3 days',10);
+
+-- Eight explicit-event cases use paired cohorts. The event names the first
+-- cohort; the second cohort is a control and is also the deliberately wrong
+-- allocation recipient in the two wrong-batch cases.
+insert into public.stocking_events(id,farm_id,pond_id,species_id,quantity,stocked_at,purchase_cost)
+select ('f3000000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid,
+ 'b3000000-0000-4000-8000-000000000001',
+ case when n between 15 and 22 then 'd3000000-0000-4000-8000-000000000002'::uuid
+      else 'd3000000-0000-4000-8000-000000000003'::uuid end,
+ 'e3000000-0000-4000-8000-000000000001',10,now()-interval '10 days',10
+from generate_series(15,30) n;
+insert into public.stocking_events(id,farm_id,pond_id,species_id,quantity,stocked_at,purchase_cost)
+values
+ ('f3000000-0000-4000-8000-000000000031','b3000000-0000-4000-8000-000000000001','d3000000-0000-4000-8000-000000000002','e3000000-0000-4000-8000-000000000001',10,now()-interval '10 days',10),
+ ('f3000000-0000-4000-8000-000000000032','b3000000-0000-4000-8000-000000000001','d3000000-0000-4000-8000-000000000002','e3000000-0000-4000-8000-000000000001',10,now()-interval '10 days',10),
+ ('f3000000-0000-4000-8000-000000000033','b3000000-0000-4000-8000-000000000001','d3000000-0000-4000-8000-000000000003','e3000000-0000-4000-8000-000000000001',10,now()-interval '10 days',10),
+ ('f3000000-0000-4000-8000-000000000034','b3000000-0000-4000-8000-000000000001','d3000000-0000-4000-8000-000000000003','e3000000-0000-4000-8000-000000000001',10,now()-interval '10 days',10);
+update public.production_batches set remaining_cost=77.77
+where stocking_event_id='f3000000-0000-4000-8000-000000000015';
+update public.production_batches set remaining_cost=88.88
+where stocking_event_id='f3000000-0000-4000-8000-000000000023';
+
+insert into public.mortality_events(id,farm_id,pond_id,species_id,quantity,occurred_at,batch_id,costing_complete)
+select v.event_id,'b3000000-0000-4000-8000-000000000001','d3000000-0000-4000-8000-000000000002',
+ 'e3000000-0000-4000-8000-000000000001',10,now()-interval '1 day',b.id,false
+from (values
+ ('a4000000-0000-4000-8000-000000000010'::uuid,15),
+ ('a4000000-0000-4000-8000-000000000011'::uuid,17),
+ ('a4000000-0000-4000-8000-000000000012'::uuid,19),
+ ('a4000000-0000-4000-8000-000000000013'::uuid,21),
+ ('a4000000-0000-4000-8000-000000000018'::uuid,31)
+) v(event_id,stock_n)
+join public.production_batches b on b.stocking_event_id=('f3000000-0000-4000-8000-'||lpad(v.stock_n::text,12,'0'))::uuid;
+
+insert into public.harvest_events(id,farm_id,pond_id,species_id,quantity,harvested_at,batch_id,production_cost,costing_complete)
+select v.event_id,'b3000000-0000-4000-8000-000000000001','d3000000-0000-4000-8000-000000000003',
+ 'e3000000-0000-4000-8000-000000000001',10,now()-interval '1 day',b.id,4.25,false
+from (values
+ ('a4000000-0000-4000-8000-000000000014'::uuid,23),
+ ('a4000000-0000-4000-8000-000000000015'::uuid,25),
+ ('a4000000-0000-4000-8000-000000000016'::uuid,27),
+ ('a4000000-0000-4000-8000-000000000017'::uuid,29),
+ ('a4000000-0000-4000-8000-000000000019'::uuid,33)
+) v(event_id,stock_n)
+join public.production_batches b on b.stocking_event_id=('f3000000-0000-4000-8000-'||lpad(v.stock_n::text,12,'0'))::uuid;
+
+-- Complete, partial, excessive, and wrong-batch allocations for each event
+-- family. Allocated financial amounts are deliberately non-null and preserved.
+insert into public.production_event_allocations(farm_id,event_type,event_id,batch_id,quantity,production_cost,allocation_method)
+select 'b3000000-0000-4000-8000-000000000001',v.event_type,v.event_id,allocated.id,v.quantity,v.amount,'EXPLICIT_BATCH'
+from (values
+ ('MORTALITY','a4000000-0000-4000-8000-000000000010'::uuid,15,15,10,1.00::numeric),
+ ('MORTALITY','a4000000-0000-4000-8000-000000000011'::uuid,17,17,5,1.00::numeric),
+ ('MORTALITY','a4000000-0000-4000-8000-000000000012'::uuid,19,19,12,1.00::numeric),
+ ('MORTALITY','a4000000-0000-4000-8000-000000000013'::uuid,21,22,10,1.00::numeric),
+ ('HARVEST','a4000000-0000-4000-8000-000000000014'::uuid,23,23,10,1.00::numeric),
+ ('HARVEST','a4000000-0000-4000-8000-000000000015'::uuid,25,25,5,1.00::numeric),
+ ('HARVEST','a4000000-0000-4000-8000-000000000016'::uuid,27,27,12,1.00::numeric),
+ ('HARVEST','a4000000-0000-4000-8000-000000000017'::uuid,29,30,10,1.00::numeric)
+) v(event_type,event_id,named_stock_n,allocation_stock_n,quantity,amount)
+join public.production_batches allocated
+ on allocated.stocking_event_id=('f3000000-0000-4000-8000-'||lpad(v.allocation_stock_n::text,12,'0'))::uuid;
 
 -- Explicit uncosted feed only concerns the first named cohort.
 insert into public.feeding_events(id,farm_id,pond_id,feed_type,quantity,unit,fed_at,cost,observations,cost_status,allocation_method,batch_id)
@@ -128,6 +190,57 @@ select ok(not has_function_privilege('authenticated','private.batch_has_unresolv
  'internal completeness classifier is not executable by authenticated API users');
 select ok(not has_function_privilege('anon','private.batch_has_unresolved_cost_history(uuid)','execute'),
  'internal completeness classifier is not executable by anonymous users');
+
+select is((select cost_complete from public.production_batches where stocking_event_id='f3000000-0000-4000-8000-000000000015'),true,
+ 'explicit mortality with complete allocation remains complete');
+select is((select cost_complete from public.production_batches where stocking_event_id='f3000000-0000-4000-8000-000000000017'),false,
+ 'explicit mortality with partial allocation is incomplete');
+select is((select cost_complete from public.production_batches where stocking_event_id='f3000000-0000-4000-8000-000000000019'),false,
+ 'explicit mortality with excessive allocation is incomplete');
+select is((select cost_complete from public.production_batches where stocking_event_id='f3000000-0000-4000-8000-000000000021'),false,
+ 'explicit mortality allocated to another batch is incomplete for its named batch');
+select is((select cost_complete from public.production_batches where stocking_event_id='f3000000-0000-4000-8000-000000000031'),false,
+ 'explicit mortality with no allocation is incomplete');
+select is((select cost_complete from public.production_batches where stocking_event_id='f3000000-0000-4000-8000-000000000023'),true,
+ 'explicit harvest with complete allocation remains complete');
+select is((select cost_complete from public.production_batches where stocking_event_id='f3000000-0000-4000-8000-000000000025'),false,
+ 'explicit harvest with partial allocation is incomplete');
+select is((select cost_complete from public.production_batches where stocking_event_id='f3000000-0000-4000-8000-000000000027'),false,
+ 'explicit harvest with excessive allocation is incomplete');
+select is((select cost_complete from public.production_batches where stocking_event_id='f3000000-0000-4000-8000-000000000029'),false,
+ 'explicit harvest allocated to another batch is incomplete for its named batch');
+select is((select cost_complete from public.production_batches where stocking_event_id='f3000000-0000-4000-8000-000000000033'),false,
+ 'explicit harvest with no allocation is incomplete');
+select is((select count(*) from public.production_batches where stocking_event_id in (
+ 'f3000000-0000-4000-8000-000000000018','f3000000-0000-4000-8000-000000000020',
+ 'f3000000-0000-4000-8000-000000000022','f3000000-0000-4000-8000-000000000026',
+ 'f3000000-0000-4000-8000-000000000028','f3000000-0000-4000-8000-000000000030',
+ 'f3000000-0000-4000-8000-000000000032','f3000000-0000-4000-8000-000000000034') and cost_complete),8::bigint,
+ 'partial, excessive, and wrong-batch allocations do not mark unrelated cohorts incomplete');
+select is((select count(*) from public.production_batches where stocking_event_id in (
+ 'f3000000-0000-4000-8000-000000000015','f3000000-0000-4000-8000-000000000023')
+ and remaining_cost in (77.77,88.88)),2::bigint,
+ 'mortality and harvest reconciliation preserve existing batch financial amounts');
+select is((select count(*) from public.harvest_events where id in (
+ 'a4000000-0000-4000-8000-000000000014','a4000000-0000-4000-8000-000000000015',
+ 'a4000000-0000-4000-8000-000000000016','a4000000-0000-4000-8000-000000000017') and production_cost=4.25),4::bigint,
+ 'harvest event financial amounts remain unchanged by classification');
+
+-- Re-running the classifier is stable for both affected and control cohorts.
+update public.production_batches b set cost_complete=not private.batch_has_unresolved_cost_history(b.id);
+update public.production_batches b set cost_complete=not private.batch_has_unresolved_cost_history(b.id);
+select is((select count(*) from public.production_batches where stocking_event_id in (
+ 'f3000000-0000-4000-8000-000000000017','f3000000-0000-4000-8000-000000000019',
+ 'f3000000-0000-4000-8000-000000000021','f3000000-0000-4000-8000-000000000025',
+ 'f3000000-0000-4000-8000-000000000027','f3000000-0000-4000-8000-000000000029',
+ 'f3000000-0000-4000-8000-000000000031','f3000000-0000-4000-8000-000000000033') and not cost_complete),8::bigint,
+ 'repeated classification consistently leaves all eight incomplete named cohorts incomplete');
+select is((select count(*) from public.production_batches where stocking_event_id in (
+ 'f3000000-0000-4000-8000-000000000018','f3000000-0000-4000-8000-000000000020',
+ 'f3000000-0000-4000-8000-000000000022','f3000000-0000-4000-8000-000000000026',
+ 'f3000000-0000-4000-8000-000000000028','f3000000-0000-4000-8000-000000000030',
+ 'f3000000-0000-4000-8000-000000000032','f3000000-0000-4000-8000-000000000034') and cost_complete),8::bigint,
+ 'repeated classification consistently preserves all eight unrelated cohorts');
 
 select * from finish();
 rollback;
