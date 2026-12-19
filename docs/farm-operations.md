@@ -83,6 +83,33 @@ Use a dedicated test farm and test accounts after locally applying migrations to
 9. Sign in as a second farm's owner and try the first farm's record IDs. Lists must return only the second farm's data and foreign IDs must not disclose or change first-farm records.
 10. Test delegated manager and worker accounts with permissions both granted and absent; test platform admin and marketplace customer accounts without farm membership.
 
+## Production costing (incremental costing release)
+
+The production costing migrations add a distinct batch for each stocking event, purchase lots with normalized kg/litre quantities, FIFO feed consumption, batch cost allocations, and an append-only cost ledger. Mass packages are normalized to kg (`g × 0.001`, `lb × 0.45359237`); litres remain litres and cannot be consumed as mass. Unit cost is computed from the package purchase price and the normalized package quantity. A feeding locks eligible lots in purchase-date/ID order, requires the lot purchase date not to be after the feeding date, and commits the feed event, lot balance changes, consumption links and batch cost allocations together. Insufficient stock rolls back the transaction. The old caller-supplied feed cost is no longer used by the FIFO feeding route.
+
+When a batch ID is supplied, feed cost is assigned to that live batch. Without one, cost is split among live batches in the pond in proportion to their population at allocation time; the final cent remainder is assigned deterministically so allocated amounts reconcile to the consumed feed cost. Empty and closed batches are excluded. The feed cost and consumed quantity are retained per batch and the ledger records the source feeding event.
+
+Mortality and harvest RPCs serialize on the pond row and allocate to the specified batch or, when omitted, oldest live cohorts first. They decrement population and remaining cost in the same transaction. Mortality cost is recognized as a production loss. Harvest cost is retained on the harvest record and ledger; optional average weight or total weight enables a cost-per-kg calculation. Direct expenses currently require a specific open batch. Farm overhead and multi-pond allocations are intentionally not distributed without a configured rule.
+
+Historical count movements are replayed against cohorts in chronological order. Negative movements are assigned oldest-live-first. Positive population adjustments are assigned only to reconcile the count and mark the affected cost history incomplete. Historical remaining cost is not considered reliable after mortality, harvest, or adjustments in the legacy system; the dashboard shows `Incomplete` rather than a per-fish or remaining cost for these batches. No missing historical feed usage or purchase cost is fabricated.
+
+New costing endpoints (all require the current farm access token and existing permission checks):
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | `/api/v1/farm/operations/feed-lots` | Receive package-level feed lots |
+| GET | `/api/v1/farm/operations/feed-lots` | List farm purchase lots |
+| GET | `/api/v1/farm/operations/feeding/:id/lots` | Show FIFO lot consumption for a feeding |
+| GET | `/api/v1/farm/operations/production-costs` | Batch cost summaries and completeness |
+| GET | `/api/v1/farm/operations/production-costs/daily?day=YYYY-MM-DD` | Feeding and actual FIFO costs for a day |
+| GET | `/api/v1/farm/operations/production-costs/mortality` | Mortality loss ledger entries |
+| GET | `/api/v1/farm/operations/production-costs/harvest` | Harvest records with recorded cost and weight |
+| POST | `/api/v1/farm/operations/production-costs/expenses` | Add a direct batch expense |
+
+The farm operations UI includes a production costing summary and lot receipt form. Values are displayed in GMD. The dashboard currently provides batch and lot tables; time-series charts, cost-per-kg batch rollups, farm-overhead allocation, and cross-pond expense allocation are not included in this release.
+
+Run `npm test`, `npm run lint`, `npm run build`, `npm --prefix apps/api audit`, `npm --prefix apps/web audit`, and `supabase test db` against a disposable local Supabase database. The pgTAP costing checks verify schema security, function privileges and constraints. Runtime FIFO/concurrency tests require the local database environment; do not use the linked/production project for migration validation.
+
 ## Local checks
 
 At repository root run `npm test`, `npm run lint`, `npm run build`, `npm --prefix apps/api audit`, and `npm --prefix apps/web audit`. Database RLS/constraint and concurrency checks require Supabase CLI plus Docker or an isolated PostgreSQL/Supabase database. Never target the connected project during local validation.

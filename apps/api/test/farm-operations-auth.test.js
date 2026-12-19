@@ -10,7 +10,7 @@ async function withServer(run){
 
 test('all farm operations endpoints require authentication',async()=>{
  await withServer(async base=>{
-  const paths=['/species','/stocking','/feeding','/inventory','/water-quality','/water-quality/thresholds','/mortality','/harvest','/population','/population/movements','/reports','/activity'];
+  const paths=['/species','/stocking','/feeding','/feeding/00000000-0000-4000-8000-000000000000/lots','/inventory','/feed-lots','/production-costs','/production-costs/daily?day=2026-01-01','/production-costs/mortality','/production-costs/harvest','/water-quality','/water-quality/thresholds','/mortality','/harvest','/population','/population/movements','/reports','/activity'];
   for(const path of paths){
    const response=await fetch(`${base}/api/v1/farm/operations${path}`);
    assert.equal(response.status,401,`${path} should require a bearer token`);
@@ -21,7 +21,7 @@ test('all farm operations endpoints require authentication',async()=>{
 
 test('farm operation writes require authentication before accepting payloads',async()=>{
  await withServer(async base=>{
-  const paths=['/species','/stocking','/feeding','/inventory','/water-quality','/water-quality/thresholds','/mortality','/harvest','/population/adjustments'];
+  const paths=['/species','/stocking','/feeding','/feed-lots','/production-costs/expenses','/inventory','/water-quality','/water-quality/thresholds','/mortality','/harvest','/population/adjustments'];
   for(const path of paths){
    const response=await fetch(`${base}/api/v1/farm/operations${path}`,{method:path.endsWith('thresholds')?'PUT':'POST',headers:{'Content-Type':'application/json'},body:'{}'});
    assert.equal(response.status,401,`${path} should reject unauthenticated writes`);
