@@ -1,7 +1,6 @@
 const express=require('express');
 const {z}=require('zod');
 const {requireAuth}=require('../../middleware/auth.middleware');
-const router=express.Router();
 const dateTime=z.string().datetime({offset:true});
 const uuid=z.string().uuid();
 const positive=z.number().finite().positive();
@@ -18,10 +17,11 @@ async function membership(req){
  const {data,error}=await req.auth.supabase.from('farm_memberships').select('id,farm_id,role,permissions').eq('user_id',req.auth.user.id).eq('is_active',true).maybeSingle();
  if(error)throw error;if(!data)return null;
  const {data:farm,error:farmError}=await req.auth.supabase.from('farms').select('id,status').eq('id',data.farm_id).maybeSingle();
- if(farmError)throw farmError;return farm?.status==='ACTIVE'?{...data,farm}:null;
+ if(farmError)throw farmError;return farm?{...data,farm}:null;
 }
 async function authorize(req,res,permission){
  const m=await membership(req);if(!m){res.status(403).json({success:false,code:'FARM_MEMBERSHIP_REQUIRED',message:'An active farm membership is required.'});return null;}
+ if(m.farm.status!=='ACTIVE'){res.status(403).json({success:false,code:'FARM_INACTIVE',message:'This farm is suspended or inactive. Contact the platform team for assistance.'});return null;}
  let required=permission;
  if(permission==='reports.read'&&req.path.startsWith('/production-costs'))required='financial_reports.read';
  if(permission==='feeding.read'&&req.method==='GET'&&(req.path==='/feed-lots'||/^\/feeding\/[^/]+\/lots$/.test(req.path)))required='financial_reports.read';
@@ -30,7 +30,9 @@ async function authorize(req,res,permission){
 function parse(schema,req,res){const p=schema.safeParse(req.body);if(!p.success){res.status(400).json({success:false,message:'Invalid request details.',errors:p.error.issues.map(i=>({field:i.path.join('.'),message:i.message}))});return null;}return p.data;}
 function errorStatus(error){if(['23514','22023'].includes(error.code))return 400;if(error.code==='42501')return 403;if(error.code==='P0002')return 404;if(error.code==='23505')return 409;return 500;}
 function handle(next,error){if(error.code&&errorStatus(error)!==500){const status=errorStatus(error);const message=status===403?'You do not have permission for this operation.':status===404?'The requested farm record was not found.':status===409?'A matching record already exists.':'The operation was rejected because its values or available quantity are invalid.';return next(Object.assign(new Error(message),{status}));}return next(error);}
-router.use(requireAuth);
+function createOperationsRouter({authenticate=requireAuth}={}){
+const router=express.Router();
+router.use(authenticate);
 
 router.get('/species',async(req,res,next)=>{try{const m=await authorize(req,res,'species.read');if(!m)return;const {data,error}=await req.auth.supabase.from('fish_species').select('*').eq('farm_id',m.farm_id).order('common_name').limit(300);if(error)throw error;res.json({success:true,species:data||[]});}catch(e){next(e);}});
 router.post('/species',async(req,res,next)=>{const b=parse(speciesSchema,req,res);if(!b)return;try{const m=await authorize(req,res,'species.write');if(!m)return;const {data,error}=await req.auth.supabase.from('fish_species').insert({farm_id:m.farm_id,common_name:b.commonName,scientific_name:b.scientificName??null,description:b.description,farming_notes:b.farmingNotes,created_by:req.auth.user.id}).select().single();if(error)throw error;res.status(201).json({success:true,species:data});}catch(e){handle(next,e);}});
@@ -75,4 +77,8 @@ router.get('/reports',async(req,res,next)=>{try{const m=await authorize(req,res,
 router.get('/activity',async(req,res,next)=>{try{const m=await authorize(req,res,'reports.read');if(!m)return;const {data,error}=await req.auth.supabase.from('audit_logs').select('id,action,entity_type,entity_id,metadata,created_at').eq('farm_id',m.farm_id).order('created_at',{ascending:false}).limit(100);if(error)throw error;res.json({success:true,activity:data||[]});}catch(e){next(e);}});
 
 function list(table,stamp){return async(req,res,next)=>{try{const permission={stocking_events:'stocking.read',feeding_events:'feeding.read',water_quality_readings:'water_quality.read',mortality_events:'mortality.read',harvest_events:'harvest.read'}[table]||'reports.read';const m=await authorize(req,res,permission);if(!m)return;const page=Math.max(1,Math.min(10000,Number(req.query.page)||1)),limit=Math.max(1,Math.min(100,Number(req.query.limit)||50));const finance=m.role==='OWNER'||m.permissions?.['financial_reports.read']===true;const source=table==='feeding_events'?(finance?'farm_feeding_events_financial':'farm_feeding_events_operational'):table==='harvest_events'?(finance?'farm_harvest_events_financial':'farm_harvest_events_operational'):table==='stocking_events'?(finance?'farm_stocking_events_financial':'farm_stocking_events_operational'):table;let q=req.auth.supabase.from(source).select('*',{count:'exact'}).eq('farm_id',m.farm_id).order(stamp,{ascending:false}).range((page-1)*limit,page*limit-1);if(req.query.pondId){const id=uuid.safeParse(req.query.pondId);if(!id.success)return res.status(400).json({success:false,message:'Invalid pond id.'});q=q.eq('pond_id',id.data);}const {data,error,count}=await q;if(error)throw error;res.json({success:true,records:data||[],page,limit,total:count||0});}catch(e){next(e);}};}
+return router;
+}
+const router=createOperationsRouter();
+router.createOperationsRouter=createOperationsRouter;
 module.exports=router;

@@ -8,6 +8,26 @@ const schema = z.object({
  SUPABASE_SECRET_KEY:z.string().optional(),
  SUPABASE_SERVICE_ROLE_KEY:z.string().optional(),
  SUPABASE_INVITE_REDIRECT_URL:z.string().url().optional(),
+}).superRefine((value,context)=>{
+ if(value.NODE_ENV!=='production')return;
+ for(const key of ['SUPABASE_URL','SUPABASE_PUBLISHABLE_KEY']){
+  if(!value[key])context.addIssue({code:'custom',path:[key],message:'is required in production'});
+ }
+ if(!value.SUPABASE_SECRET_KEY&&!value.SUPABASE_SERVICE_ROLE_KEY){
+  context.addIssue({code:'custom',path:['SUPABASE_SECRET_KEY'],message:'a server-only Supabase secret or service-role key is required in production'});
+ }
+ const origins=value.CORS_ORIGIN.split(',').map(origin=>origin.trim()).filter(Boolean);
+ if(!origins.length){context.addIssue({code:'custom',path:['CORS_ORIGIN'],message:'at least one production web origin is required'});return;}
+ for(const origin of origins){
+  try{
+   const url=new URL(origin);
+   const hostname=url.hostname.toLowerCase().replace(/^\[|\]$/g,'');
+   if(url.protocol!=='https:'||url.origin!==origin||['localhost','127.0.0.1','::1'].includes(hostname))throw new Error();
+  }catch{
+   context.addIssue({code:'custom',path:['CORS_ORIGIN'],message:'production origins must be valid HTTPS origins and cannot use localhost'});
+   break;
+  }
+ }
 });
 function readEnv(source=process.env){
  const parsed=schema.safeParse(source);

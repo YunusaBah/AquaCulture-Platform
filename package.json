@@ -7,6 +7,6 @@
     "dev:web":"npm --prefix apps/web run dev",
     "build":"npm --prefix apps/web run build",
     "lint":"npm --prefix apps/web run lint",
-    "test":"npm --prefix apps/api run test"
+    "test":"npm --prefix apps/api run test && npm --prefix apps/web run test"
   }
 }

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
+import { apiClient } from '../lib/api.js'
 
 const money = value => `GMD ${Number(value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
-export default function ProductionCosting({ call, can, token }) {
+export default function ProductionCosting({ call, can }) {
   const [batches, setBatches] = useState([])
   const [lots, setLots] = useState([])
   const [expenses, setExpenses] = useState([])
@@ -49,9 +50,8 @@ export default function ProductionCosting({ call, can, token }) {
   async function exportExpenses() {
     setBusy(true); setError('')
     try {
-      const response = await fetch(`${import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'}/api/v1/farm/operations/production-costs/expenses/export.csv`, { headers: { Authorization: `Bearer ${token}` } })
-      if (!response.ok) throw new Error('Could not export production expenses.')
-      const url = URL.createObjectURL(await response.blob()); const link = document.createElement('a'); link.href = url; link.download = 'production-expenses.csv'; link.click(); URL.revokeObjectURL(url)
+      const result = await apiClient.get('/api/v1/farm/operations/production-costs/expenses/export.csv', { responseType: 'blob' })
+      const url = URL.createObjectURL(result); const link = document.createElement('a'); link.href = url; link.download = 'production-expenses.csv'; document.body.appendChild(link); link.click(); link.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 0)
     } catch (e) { setError(e.message) } finally { setBusy(false) }
   }
   return <section className="farm-card">

@@ -1,15 +1,15 @@
 import { lazy, useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { apiClient } from '../lib/api.js'
+import { useSupabaseSession } from '../lib/use-supabase-session.js'
 import './FarmPage.css'
 
 const FarmOperations=lazy(()=>import('./FarmOperations.jsx'))
 
-const API=import.meta.env.VITE_API_BASE_URL||'http://localhost:5000'
 const emptyProfile={name:'',location:'',contactEmail:'',contactPhone:''}
 const emptyPond={name:'',pondType:'',areaM2:'',capacity:'',waterSource:'',notes:''}
 
-function FarmPage(){
- const [session,setSession]=useState(null)
+function FarmWorkspace({session}){
  const [workspace,setWorkspace]=useState(null)
  const [ponds,setPonds]=useState([])
  const [profile,setProfile]=useState(emptyProfile)
@@ -22,29 +22,19 @@ function FarmPage(){
  const [password,setPassword]=useState('')
  const [showPondForm,setShowPondForm]=useState(false)
 
- useEffect(()=>{
-  if(!supabase)return undefined
-  supabase.auth.getSession().then(({data})=>setSession(data.session))
-  const {data}=supabase.auth.onAuthStateChange((_event,next)=>{setSession(next);setWorkspace(null);setPonds([]);setError('');setNotice('')})
-  return ()=>data.subscription.unsubscribe()
+ const request=useCallback(async(path,options={})=>{
+  return apiClient.request(`/api/v1/farm${path}`,options)
  },[])
 
- const request=useCallback(async(path,options={})=>{
-  if(!session?.access_token)throw new Error('Your session has expired. Sign in again.')
-  const response=await fetch(`${API}/api/v1/farm${path}`,{...options,headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.access_token}`,...options.headers}})
-  const result=await response.json().catch(()=>({}))
-  if(!response.ok){const e=new Error(result.message||'Request failed.');e.code=result.code;throw e}
-  return result
- },[session])
-
+ const userId=session?.user?.id
  const load=useCallback(async()=>{
-  if(!session)return
+  if(!userId)return
   setBusy(true);setError('')
   try{
    let result
-   try{result=await request('/workspace')}catch(workspaceError){
+    try{result=await request('/workspace')}catch(workspaceError){
     if(workspaceError.code!=='FARM_MEMBERSHIP_REQUIRED')throw workspaceError
-    try{await request('/staff/invitations/accept',{method:'POST'});result=await request('/workspace')}catch{throw workspaceError}
+    await request('/staff/invitations/accept',{method:'POST'});result=await request('/workspace')
    }
    setWorkspace(result)
    setProfile({name:result.farm.name||'',location:result.farm.location||'',contactEmail:result.farm.contact_email||'',contactPhone:result.farm.contact_phone||''})
@@ -52,17 +42,17 @@ function FarmPage(){
    setPonds(pondResult.ponds||[])
   }catch(e){setError(e.code==='FARM_MEMBERSHIP_REQUIRED'?'Your account is signed in, but it is not yet connected to an active farm. Ask the platform administrator or farm owner to complete your invitation.':e.message)}
   finally{setBusy(false)}
- },[request,session])
+ },[request,userId])
  useEffect(()=>{
   const timer=window.setTimeout(()=>{void load()},0)
   return ()=>window.clearTimeout(timer)
  },[load])
 
  async function signIn(e){e.preventDefault();setBusy(true);setError('');try{const {error:authError}=await supabase.auth.signInWithPassword({email:email.trim(),password});if(authError)throw authError;setPassword('')}catch(e){setError(e.message||'Sign-in failed.')}finally{setBusy(false)}}
- async function saveProfile(e){e.preventDefault();setBusy(true);setError('');setNotice('');try{await request('/profile',{method:'PATCH',body:JSON.stringify({...profile,contactEmail:profile.contactEmail.trim()||null,contactPhone:profile.contactPhone.trim()||null})});setNotice('Farm profile saved.');await load()}catch(e){setError(e.message)}finally{setBusy(false)}}
+ async function saveProfile(e){e.preventDefault();setBusy(true);setError('');setNotice('');try{await request('/profile',{method:'PATCH',body:{...profile,contactEmail:profile.contactEmail.trim()||null,contactPhone:profile.contactPhone.trim()||null}});setNotice('Farm profile saved.');await load()}catch(e){setError(e.message)}finally{setBusy(false)}}
  async function savePond(e){e.preventDefault();setBusy(true);setError('');setNotice('');const body={...pond,areaM2:pond.areaM2===''?null:Number(pond.areaM2),capacity:pond.capacity===''?null:Number(pond.capacity)};try{if(editing)await request(`/ponds/${editing}`,{method:'PATCH',body:JSON.stringify(body)});else await request('/ponds',{method:'POST',body:JSON.stringify(body)});setPond(emptyPond);setEditing(null);setShowPondForm(false);setNotice(editing?'Pond updated.':'Pond added.');await load()}catch(e){setError(e.message)}finally{setBusy(false)}}
  function editPond(p){setEditing(p.id);setPond({name:p.name,pondType:p.pondType||'',areaM2:p.areaM2??'',capacity:p.capacity??'',waterSource:p.waterSource||'',notes:p.notes||''});setShowPondForm(true)}
- async function signOut(){await supabase.auth.signOut();setSession(null);setWorkspace(null)}
+ async function signOut(){setWorkspace(null);setPonds([]);setProfile(emptyProfile);setError('');setNotice('');try{await supabase.auth.signOut({scope:'local'})}catch{setError('Sign-out could not be confirmed. Refresh this page before continuing.')}}
  const canManagePonds=workspace?.membership.role==='OWNER'||workspace?.membership.permissions?.['ponds.manage']===true
 
  if(!supabase)return <main className="farm-auth-shell"><div className="farm-auth-card"><h1>Farm portal configuration required</h1><p>Set the VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY values in apps/web/.env.</p><a href="/">Back to AquaCulture</a></div></main>
@@ -79,7 +69,13 @@ function FarmPage(){
  {showPondForm&&canManagePonds&&<form className="farm-pond-form" onSubmit={savePond}><h3>{editing?'Edit pond':'New pond'}</h3><div className="row g-3"><div className="col-md-6"><label className="form-label">Pond name / number</label><input className="form-control" required maxLength="100" value={pond.name} onChange={e=>setPond({...pond,name:e.target.value})}/></div><div className="col-md-6"><label className="form-label">Pond type</label><select className="form-select" value={pond.pondType} onChange={e=>setPond({...pond,pondType:e.target.value})}><option value="">Select type</option><option>Earthen</option><option>Concrete</option><option>Plastic tank</option><option>Fibreglass tank</option><option>Raceway</option><option>Other</option></select></div><div className="col-md-4"><label className="form-label">Area (m²)</label><input className="form-control" type="number" min="0.01" step="0.01" value={pond.areaM2} onChange={e=>setPond({...pond,areaM2:e.target.value})}/></div><div className="col-md-4"><label className="form-label">Capacity (fish)</label><input className="form-control" type="number" min="1" step="1" value={pond.capacity} onChange={e=>setPond({...pond,capacity:e.target.value})}/></div><div className="col-md-4"><label className="form-label">Water source</label><input className="form-control" maxLength="100" value={pond.waterSource} onChange={e=>setPond({...pond,waterSource:e.target.value})}/></div><div className="col-12"><label className="form-label">Notes</label><textarea className="form-control" rows="2" maxLength="2000" value={pond.notes} onChange={e=>setPond({...pond,notes:e.target.value})}/></div></div><div className="d-flex gap-2 mt-3"><button className="btn btn-success" disabled={busy}>{editing?'Save changes':'Create pond'}</button><button type="button" className="btn btn-outline-secondary" onClick={()=>{setShowPondForm(false);setEditing(null)}}>Cancel</button></div></form>}
  {ponds.length?<div className="row g-3">{ponds.map(p=><div className="col-md-6 col-xl-4" key={p.id}><article className="farm-pond-card"><div className="pond-card-icon"><i className="bi bi-water"/></div><div className="d-flex justify-content-between align-items-start gap-2"><div><h3>{p.name}</h3><p>{p.pondType||'Pond'} · {p.waterSource||'Water source not set'}</p></div><span className="badge text-bg-success">{p.status}</span></div><div className="pond-card-facts"><span><strong>{p.areaM2??'—'}</strong> m²</span><span><strong>{p.capacity??'—'}</strong> capacity</span></div>{canManagePonds&&<button className="btn btn-sm btn-outline-success mt-3" onClick={()=>editPond(p)}>Edit pond</button>}</article></div>)}</div>:<div className="farm-empty"><i className="bi bi-water"/><strong>No ponds recorded yet</strong><span>Add your first pond to begin organising farm production records.</span></div>}
  </section>
- <FarmOperations token={session.access_token} ponds={ponds} permissions={workspace.membership.permissions} isOwner={workspace.membership.role==='OWNER'}/>
+ <FarmOperations ponds={ponds} permissions={workspace.membership.permissions} isOwner={workspace.membership.role==='OWNER'}/>
  </>}</main></div>
+}
+function FarmPage(){
+ const {session,loading}=useSupabaseSession(supabase)
+ if(!supabase)return <main className="farm-auth-shell"><div className="farm-auth-card"><h1>Farm portal configuration required</h1><p>Set the VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY values in apps/web/.env.</p><a href="/">Back to AquaCulture</a></div></main>
+ if(loading)return <main className="farm-auth-shell"><div className="farm-auth-card" role="status">Restoring your secure session…</div></main>
+ return <FarmWorkspace key={session?.user?.id||'signed-out'} session={session}/>
 }
 export default FarmPage

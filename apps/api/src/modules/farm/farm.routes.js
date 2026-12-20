@@ -3,7 +3,6 @@ const {z}=require('zod');
 const {requireAuth}=require('../../middleware/auth.middleware');
 const {getAdminSupabase}=require('../../config/supabase');
 
-const router=express.Router();
 const profileSchema=z.object({
  name:z.string().trim().min(2).max(120),
  location:z.string().trim().min(2).max(160),
@@ -30,16 +29,20 @@ async function getMembership(req){
   .select('id,name,slug,location,contact_email,contact_phone,logo_path,status,created_at')
   .eq('id',data.farm_id).maybeSingle();
  if(farmError)throw farmError;
- if(!farm||farm.status!=='ACTIVE')return null;
+ if(!farm)return null;
  return {...data,farm};
 }
+function rejectInactiveFarm(res){return res.status(403).json({success:false,code:'FARM_INACTIVE',message:'This farm is suspended or inactive. Contact the platform team for assistance.'});}
 function toPond(row){return {id:row.id,name:row.name,pondType:row.pond_type,areaM2:row.area_m2===null?null:Number(row.area_m2),capacity:row.capacity===null?null:Number(row.capacity),waterSource:row.water_source,status:row.status,notes:row.notes,createdAt:row.created_at};}
-router.use(requireAuth);
+function createFarmRouter({authenticate=requireAuth,getAdminClient=getAdminSupabase}={}){
+const router=express.Router();
+router.use(authenticate);
 
 router.get('/workspace',async(req,res,next)=>{
  try{
   const membership=await getMembership(req);
   if(!membership)return res.status(403).json({success:false,code:'FARM_MEMBERSHIP_REQUIRED',message:'Your account is not linked to an active farm. Contact the platform team or your farm owner.'});
+  if(membership.farm.status!=='ACTIVE')return rejectInactiveFarm(res);
   const {count:pondCount,error:pondError}=await req.auth.supabase.from('ponds').select('id',{count:'exact',head:true}).eq('farm_id',membership.farm_id);
   if(pondError)throw pondError;
   return res.json({success:true,membership:{role:membership.role,permissions:membership.permissions},farm:membership.farm,setup:{profileComplete:Boolean(membership.farm.name&&membership.farm.location),pondCount:pondCount||0,complete:Boolean(pondCount>0)}});
@@ -52,6 +55,7 @@ router.patch('/profile',async(req,res,next)=>{
  try{
   const membership=await getMembership(req);
   if(!membership)return res.status(403).json({success:false,message:'An active farm membership is required.'});
+  if(membership.farm.status!=='ACTIVE')return rejectInactiveFarm(res);
   if(membership.role!=='OWNER')return res.status(403).json({success:false,message:'Only the farm owner can update the farm profile.'});
   const update={name:body.data.name,location:body.data.location};
   if(body.data.contactEmail!==undefined)update.contact_email=body.data.contactEmail;
@@ -67,6 +71,7 @@ router.get('/ponds',async(req,res,next)=>{
  try{
   const membership=await getMembership(req);
   if(!membership)return res.status(403).json({success:false,message:'An active farm membership is required.'});
+  if(membership.farm.status!=='ACTIVE')return rejectInactiveFarm(res);
   const {data,error}=await req.auth.supabase.from('ponds').select('id,name,pond_type,area_m2,capacity,water_source,status,notes,created_at').eq('farm_id',membership.farm_id).order('created_at',{ascending:false}).limit(200);
   if(error)throw error;
   return res.json({success:true,ponds:(data||[]).map(toPond)});
@@ -79,11 +84,12 @@ router.post('/ponds',async(req,res,next)=>{
  try{
   const membership=await getMembership(req);
   if(!membership)return res.status(403).json({success:false,message:'An active farm membership is required.'});
+  if(membership.farm.status!=='ACTIVE')return rejectInactiveFarm(res);
   if(membership.role!=='OWNER'&&membership.permissions?.['ponds.manage']!==true)return res.status(403).json({success:false,message:'Your farm role cannot manage ponds.'});
   const b=body.data;
   const {data,error}=await req.auth.supabase.from('ponds').insert({farm_id:membership.farm_id,name:b.name,pond_type:b.pondType??null,area_m2:b.areaM2??null,capacity:b.capacity??null,water_source:b.waterSource??null,notes:b.notes??null,created_by:req.auth.user.id}).select('id,name,pond_type,area_m2,capacity,water_source,status,notes,created_at').single();
   if(error){if(error.code==='23505')return res.status(409).json({success:false,message:'A pond with this name already exists in your farm.'});throw error;}
-  const {error:auditError}=await getAdminSupabase().from('audit_logs').insert({farm_id:membership.farm_id,actor_user_id:req.auth.user.id,action:'POND_CREATED',entity_type:'pond',entity_id:data.id,metadata:{name:data.name}});
+  const {error:auditError}=await getAdminClient().from('audit_logs').insert({farm_id:membership.farm_id,actor_user_id:req.auth.user.id,action:'POND_CREATED',entity_type:'pond',entity_id:data.id,metadata:{name:data.name}});
   if(auditError)console.error('Pond audit log could not be recorded:',auditError.message);
   return res.status(201).json({success:true,pond:toPond(data)});
  }catch(error){return next(error);}
@@ -95,6 +101,7 @@ router.patch('/ponds/:pondId',async(req,res,next)=>{
  try{
   const membership=await getMembership(req);
   if(!membership)return res.status(403).json({success:false,message:'An active farm membership is required.'});
+  if(membership.farm.status!=='ACTIVE')return rejectInactiveFarm(res);
   if(membership.role!=='OWNER'&&membership.permissions?.['ponds.manage']!==true)return res.status(403).json({success:false,message:'Your farm role cannot manage ponds.'});
   const fields={name:'name',pondType:'pond_type',areaM2:'area_m2',capacity:'capacity',waterSource:'water_source',notes:'notes'};
   const update={};for(const [key,value] of Object.entries(body.data))update[fields[key]]=value;
@@ -106,4 +113,8 @@ router.patch('/ponds/:pondId',async(req,res,next)=>{
  }catch(error){return next(error);}
 });
 
+return router;
+}
+const router=createFarmRouter();
+router.createFarmRouter=createFarmRouter;
 module.exports=router;

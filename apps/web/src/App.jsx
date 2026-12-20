@@ -1,12 +1,12 @@
 import { lazy, Suspense, useState } from 'react'
 import { Route, Routes } from 'react-router-dom'
+import { apiClient } from './lib/api.js'
 import './App.css'
 
 const AdminPage = lazy(() => import('./pages/AdminPage.jsx'))
 const FarmPage = lazy(() => import('./pages/FarmPage.jsx'))
 
 const emptyForm = { farmName: '', applicantName: '', email: '', phone: '', location: '', farmDescription: '' }
-const API = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'
 
 function PublicHome() {
   const [form, setForm] = useState(emptyForm)
@@ -16,11 +16,7 @@ function PublicHome() {
   async function submit(event) {
     event.preventDefault(); setBusy(true); setNotice(null)
     try {
-      const response = await fetch(`${API}/api/v1/applications`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form),
-      })
-      const result = await response.json()
-      if (!response.ok) throw new Error(result.message || 'Application could not be submitted.')
+      const result = await apiClient.post('/api/v1/applications', form, { authenticated: false })
       setNotice({ type: 'success', text: result.message }); setForm(emptyForm)
     } catch (error) { setNotice({ type: 'danger', text: error.message || 'Unable to reach the API.' }) }
     finally { setBusy(false) }

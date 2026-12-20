@@ -12,9 +12,10 @@ const inviteSchema=z.object({email:z.email().trim().toLowerCase().max(254),role:
 router.use(requireAuth);
 
 async function owner(req,res){
- const {data,error}=await req.auth.supabase.from('farm_memberships').select('farm_id,role,is_active').eq('user_id',req.auth.user.id).eq('is_active',true).maybeSingle();
+ const {data,error}=await req.auth.supabase.from('farm_memberships').select('farm_id,role,is_active,farms!inner(status)').eq('user_id',req.auth.user.id).eq('is_active',true).maybeSingle();
  if(error)throw error;
  if(!data||data.role!=='OWNER') { res.status(403).json({success:false,message:'Only the active farm owner can manage staff.'}); return null; }
+ if(data.farms?.status!=='ACTIVE') { res.status(403).json({success:false,code:'FARM_INACTIVE',message:'This farm is suspended or inactive. Contact the platform team for assistance.'}); return null; }
  return data;
 }
 function databaseError(error){

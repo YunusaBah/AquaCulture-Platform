@@ -10,9 +10,10 @@ router.get('/',async(req,res,next)=>{
  const pond=req.query.pondId?uuid.safeParse(req.query.pondId):null;
  if(!from.success||!to.success||(pond&&!pond.success))return res.status(400).json({success:false,message:'Choose a valid dashboard date range and pond.'});
  try{
-  const {data:member,error:memberError}=await req.auth.supabase.from('farm_memberships').select('farm_id,role,permissions').eq('user_id',req.auth.user.id).eq('is_active',true).maybeSingle();
+  const {data:member,error:memberError}=await req.auth.supabase.from('farm_memberships').select('farm_id,role,permissions,farms!inner(status)').eq('user_id',req.auth.user.id).eq('is_active',true).maybeSingle();
   if(memberError)throw memberError;
   if(!member){return res.status(403).json({success:false,message:'An active farm membership is required.'});}
+  if(member.farms?.status!=='ACTIVE')return res.status(403).json({success:false,code:'FARM_INACTIVE',message:'This farm is suspended or inactive. Contact the platform team for assistance.'});
   if(member.role!=='OWNER'&&member.permissions?.['reports.read']!==true)return res.status(403).json({success:false,message:'Your farm role cannot view production reports.'});
   const {data,error}=await req.auth.supabase.rpc('get_farm_dashboard',{p_from:from.data,p_to:to.data,p_pond_id:pond?.success?pond.data:null});
   if(error){const status=error.code==='42501'?403:error.code==='P0002'?404:error.code==='22023'?400:500;return next(Object.assign(new Error(status===500?'Dashboard could not be loaded.':error.message),{status}));}

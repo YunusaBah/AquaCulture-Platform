@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { apiClient } from '../lib/api.js'
+import { useSupabaseSession } from '../lib/use-supabase-session.js'
 import './AdminPage.css'
 
-const API = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'
 const STATUSES = ['PENDING', 'AWAITING_PAYMENT', 'PAYMENT_REVIEW', 'APPROVED', 'REJECTED']
 
-function AdminPage() {
-  const [session, setSession] = useState(null)
+function AdminWorkspace({ session }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [notice, setNotice] = useState('')
@@ -18,28 +18,9 @@ function AdminPage() {
   const [ownerEmail, setOwnerEmail] = useState('')
   const [paymentForm, setPaymentForm] = useState({ amount: '', currency: 'GMD', paymentMethod: '', paymentReference: '' })
 
-  useEffect(() => {
-    if (!supabase) return undefined
-    supabase.auth.getSession().then(({ data }) => setSession(data.session))
-    const { data } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      setSession(nextSession)
-      setApplications([])
-      setSelected(null)
-      setNotice('')
-    })
-    return () => data.subscription.unsubscribe()
-  }, [])
-
   const request = useCallback(async (path, options = {}) => {
-    if (!session?.access_token) throw new Error('Your session has expired. Sign in again.')
-    const response = await fetch(`${API}/api/v1/admin${path}`, {
-      ...options,
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}`, ...options.headers },
-    })
-    const result = await response.json().catch(() => ({}))
-    if (!response.ok) throw new Error(result.message || 'The request could not be completed.')
-    return result
-  }, [session])
+    return apiClient.request(`/api/v1/admin${path}`, options)
+  }, [])
 
   const loadApplications = useCallback(async () => {
     if (!session) return
@@ -69,7 +50,12 @@ function AdminPage() {
     finally { setBusy(false) }
   }
 
-  async function signOut() { await supabase.auth.signOut(); setSession(null) }
+  async function signOut() {
+    setBusy(true)
+    try { await supabase.auth.signOut({ scope: 'local' }) }
+    catch { setNotice('Sign-out could not be confirmed. Refresh this page before continuing.') }
+    finally { setBusy(false) }
+  }
 
   async function openApplication(application) {
     setSelected(application); setPayments([]); setOwnerEmail(application.email || '')
@@ -163,6 +149,13 @@ function AdminPage() {
       </section></div>
     </main>
   </div>
+}
+
+function AdminPage() {
+  const { session, loading } = useSupabaseSession(supabase)
+  if (!supabase) return <main className="admin-auth-shell"><div className="admin-auth-card"><h1>Admin configuration required</h1><p>Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in the web environment, then restart Vite.</p><a href="/">Return to AquaCulture</a></div></main>
+  if (loading) return <main className="admin-auth-shell"><div className="admin-auth-card" role="status">Restoring your secure session…</div></main>
+  return <AdminWorkspace key={session?.user?.id || 'signed-out'} session={session} />
 }
 
 export default AdminPage

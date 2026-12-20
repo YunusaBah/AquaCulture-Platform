@@ -24,6 +24,8 @@ Base path: `/api/v1/admin`
 - Each auth user can belong to only one farm.
 - The server checks the admin claim before using its service-role client.
 - Service-role credentials must remain server-side.
+- The API approval route requires the application to be in `PAYMENT_REVIEW` and at least one payment to be `VERIFIED` before it sends an owner invitation. The unchanged `provision_approved_farm` database RPC is still the final transactional guard.
+- The API keeps a process-local duplicate-approval guard and cleans up a new invitation after provisioning failure only when it can verify that no membership was created and the application was not approved. A multi-process race is not fully handled by this in-memory guard; database state checks and the RPC remain essential.
 
 ## Operational setup
 
