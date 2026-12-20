@@ -16,6 +16,9 @@ const schema = z.object({
  if(!value.SUPABASE_SECRET_KEY&&!value.SUPABASE_SERVICE_ROLE_KEY){
   context.addIssue({code:'custom',path:['SUPABASE_SECRET_KEY'],message:'a server-only Supabase secret or service-role key is required in production'});
  }
+ if(!value.SUPABASE_INVITE_REDIRECT_URL){
+  context.addIssue({code:'custom',path:['SUPABASE_INVITE_REDIRECT_URL'],message:'is required in production so owner and staff invitations return to the application'});
+ }
  for(const key of ['SUPABASE_URL','SUPABASE_INVITE_REDIRECT_URL']){
   if(!value[key])continue;
   let safe=false;

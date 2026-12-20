@@ -71,11 +71,11 @@ try { Invoke-RestMethod http://localhost:5000/api/v1/admin/applications } catch 
 
 ## 5. Supabase foundation verification
 
-The target is the dedicated project `YunusaBah_AquaCulture_Platform`, ref `mmlvgqdfbvkwynyumxeo`. Migrations 001–005 are applied. Verification confirmed:
+The target is the dedicated project `YunusaBah_AquaCulture_Platform`, ref `mmlvgqdfbvkwynyumxeo` (recorded from prior project verification; not rechecked in this local-only review). The recorded applied foundation migrations are `202612180001` through `202612180005`; this does not mean the later onboarding migrations `202701010001` through `202701010005` are applied. The supplied migration-history snapshot ends at `202612310006`. Prior verification recorded:
 - All six expected public tables exist: `farm_applications`, `farms`, `farm_memberships`, `ponds`, `audit_logs`, and `application_payments`.
 - RLS is enabled on all six tables.
 - The five foreign-key support indexes from migration 004 exist.
-- The Supabase `ensure_rls` event trigger remains enabled, while direct EXECUTE access to its SECURITY DEFINER function is denied to `anon` and `authenticated`.
+- The project owner later supplied hosted verification that `ensure_rls` is enabled for `ddl_command_end` table creation tags, calls `public.rls_auto_enable()` owned by `postgres`, and that direct EXECUTE is limited to `postgres` and `service_role` (denied to `PUBLIC`, `anon`, and `authenticated`). This runbook did not independently query the hosted catalog. The recovered function and local-only bootstrap are documented in `docs/database-audit.md`.
 - Supabase security checks reported no warning-or-higher security findings after migration 005.
 
 No farm/application/payment test data has been created yet.
@@ -93,11 +93,13 @@ Then test the complete workflow:
 5. Retrieve the payment record through the protected administrator payment-list endpoint.
 6. Independently verify the payment outside the application, then mark it VERIFIED.
 7. Approve the application with the intended owner email.
-8. Confirm the owner invitation is sent and the farm plus sole OWNER membership are created.
-9. Confirm the application is APPROVED.
-10. Confirm an ordinary authenticated user cannot call administrator endpoints.
-11. Confirm an owner cannot change farm status, slug, or application association through the farm-profile update grant.
-12. Confirm each user can belong to only one farm and each farm has exactly one owner.
+8. Confirm the owner invitation is correlated to the exact claim token and the farm plus sole OWNER membership are created.
+9. Repeat approval with the same email and confirm it returns the existing farm without sending a duplicate invitation.
+10. Simulate an uncertain Auth result and confirm retry does not resend while the claim is `INVITING`; an unrelated same-email Auth identity must not be attached.
+11. For an abandoned claim only, use the platform-admin release endpoint with a reason and inspect claim history before starting a new generation. Never delete an Auth account to clear the claim.
+12. Confirm the application is APPROVED and an ordinary authenticated user cannot call administrator endpoints.
+13. Confirm an owner cannot change farm status, slug, or application association through the farm-profile update grant.
+14. Confirm each user can belong to only one farm and each farm has exactly one owner.
 
 ## Known scope boundary
 

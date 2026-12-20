@@ -1,12 +1,41 @@
 import { lazy, Suspense, useState } from 'react'
-import { Route, Routes } from 'react-router-dom'
+import { Route, Routes, useNavigate } from 'react-router-dom'
 import { apiClient } from './lib/api.js'
+import { supabase } from './lib/supabase.js'
+import { useSupabaseSession } from './lib/use-supabase-session.js'
 import './App.css'
 
 const AdminPage = lazy(() => import('./pages/AdminPage.jsx'))
 const FarmPage = lazy(() => import('./pages/FarmPage.jsx'))
 
 const emptyForm = { farmName: '', applicantName: '', email: '', phone: '', location: '', farmDescription: '' }
+
+function AuthCallbackPage() {
+  const { session, loading } = useSupabaseSession(supabase)
+  const navigate = useNavigate()
+  const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function activate(event) {
+    event.preventDefault()
+    setError('')
+    if (password.length < 8) { setError('Use a password with at least 8 characters.'); return }
+    if (password !== confirmPassword) { setError('The passwords do not match.'); return }
+    setBusy(true)
+    try {
+      const { error: updateError } = await supabase.auth.updateUser({ password })
+      if (updateError) throw updateError
+      navigate('/farm', { replace: true })
+    } catch (updateError) {
+      setError(updateError.message || 'Your password could not be saved. Request a new invitation if this link has expired.')
+    } finally { setBusy(false) }
+  }
+  if (!supabase) return <main className="container py-5"><div className="alert alert-danger" role="alert">Account activation is not configured. Contact the platform team.</div></main>
+  if (loading) return <main className="container py-5" role="status">Completing your invitation…</main>
+  if (session) return <main className="container py-5"><div className="mx-auto" style={{ maxWidth: 480 }}><h1 className="h3">Activate your farm account</h1><p className="text-secondary">Choose a password to finish accepting your invitation.</p>{error && <div className="alert alert-danger" role="alert">{error}</div>}<form onSubmit={activate}><label className="form-label" htmlFor="invite-password">New password</label><input id="invite-password" className="form-control mb-3" type="password" autoComplete="new-password" minLength={8} required value={password} onChange={event => setPassword(event.target.value)} /><label className="form-label" htmlFor="invite-password-confirm">Confirm password</label><input id="invite-password-confirm" className="form-control mb-3" type="password" autoComplete="new-password" minLength={8} required value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} /><button className="btn btn-success" disabled={busy}>{busy ? 'Activating…' : 'Set password and continue'}</button></form></div></main>
+  return <main className="container py-5"><div className="alert alert-warning" role="alert"><h1 className="h4">Invitation link could not be completed</h1><p>Open the latest invitation email again, or contact the platform team if the link has expired.</p><a className="btn btn-success" href="/farm">Continue to farm sign in</a></div></main>
+}
 
 function PublicHome() {
   const [form, setForm] = useState(emptyForm)
@@ -71,6 +100,6 @@ function PublicHome() {
     <footer className="site-footer py-4"><div className="container d-flex flex-column flex-md-row justify-content-between gap-2"><span className="fw-bold"><i className="bi bi-water me-2" />AquaCulture</span><span className="text-secondary small">A better way to manage aquaculture.</span><span className="text-secondary small">© {new Date().getFullYear()} AquaCulture Platform</span></div></footer>
   </div>
 }
-function App() { return <Suspense fallback={<main className="container py-5 text-center" role="status">Loading workspace…</main>}><Routes><Route path="/admin/*" element={<AdminPage />} /><Route path="/farm/*" element={<FarmPage />} /><Route path="*" element={<PublicHome />} /></Routes></Suspense> }
+function App() { return <Suspense fallback={<main className="container py-5 text-center" role="status">Loading workspace…</main>}><Routes><Route path="/auth/callback" element={<AuthCallbackPage />} /><Route path="/admin/*" element={<AdminPage />} /><Route path="/farm/*" element={<FarmPage />} /><Route path="*" element={<PublicHome />} /></Routes></Suspense> }
 
 export default App

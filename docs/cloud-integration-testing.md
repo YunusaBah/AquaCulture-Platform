@@ -12,8 +12,11 @@ or delete project data as part of automated tests.
 
 The cloud foundation smoke test is intentionally read-only. It checks the six foundation
 tables, Row Level Security, the five recorded foundation migrations, key uniqueness
-constraints, and the restricted `rls_auto_enable` function privilege. Its transaction
-is rolled back. It does not apply migrations or create test users/farms.
+constraints, and the restricted `rls_auto_enable` function privilege. It does not verify
+the event trigger's enabled state, tags, function body, owner, or fixed search path; those
+hosted details were later supplied by the project owner and the disposable local verifier
+checks them locally. Its transaction is rolled back. It does not apply migrations or
+create test users/farms.
 
 ## Configure GitHub Actions
 

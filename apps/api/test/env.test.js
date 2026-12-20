@@ -17,6 +17,7 @@ test('production configuration accepts exact HTTPS origins and server-only keys'
 test('production configuration rejects missing server credentials and localhost origins',()=>{
  assert.throws(()=>readEnv({...production,SUPABASE_SECRET_KEY:'',SUPABASE_SERVICE_ROLE_KEY:''}),error=>error.details.some(issue=>issue.path==='SUPABASE_SECRET_KEY'));
  assert.throws(()=>readEnv({...production,CORS_ORIGIN:'http://localhost:5173'}),error=>error.details.some(issue=>issue.path==='CORS_ORIGIN'));
+ assert.throws(()=>readEnv({...production,SUPABASE_INVITE_REDIRECT_URL:''}),error=>error.details.some(issue=>issue.path==='SUPABASE_INVITE_REDIRECT_URL'));
  assert.throws(()=>readEnv({...production,SUPABASE_INVITE_REDIRECT_URL:'http://localhost:5173/auth/callback'}),error=>error.details.some(issue=>issue.path==='SUPABASE_INVITE_REDIRECT_URL'));
 });
 

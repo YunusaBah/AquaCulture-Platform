@@ -5,6 +5,7 @@ const {getAdminSupabase}=require('../../config/supabase');
 const {readEnv}=require('../../config/env');
 
 const id=z.string().uuid();
+const staffInvitationMarker='aquaculture_staff_invitation';
 const permissionKeys=['ponds.manage','species.read','species.write','stocking.read','stocking.write','feeding.read','feeding.write','inventory.write','water_quality.read','water_quality.write','water_quality.manage','mortality.read','mortality.write','harvest.read','harvest.write','population.read','population.manage','production_cost.write','reports.read','financial_reports.read'];
 const permissionsSchema=z.record(z.string(),z.boolean()).refine(value=>Object.keys(value).every(key=>permissionKeys.includes(key)),'Unknown permission key');
 const inviteSchema=z.object({email:z.string().trim().toLowerCase().email().max(254),role:z.enum(['MANAGER','WORKER']),permissions:permissionsSchema.default({})}).strict();
@@ -16,8 +17,30 @@ async function owner(req,res){
  return data;
 }
 function databaseError(error){
- const status=error.code==='42501'?403:error.code==='P0002'?404:error.code==='23505'?409:error.code==='22023'||error.code==='23514'?400:500;
- return Object.assign(new Error(status===500?'Staff operation could not be completed.':error.message),{status});
+ const status=error.code==='42501'?403:error.code==='P0002'?404:error.code==='23505'||error.code==='23514'?409:error.code==='22023'?400:500;
+ const message=status===403?'You do not have permission for this staff operation.':status===404?'The staff invitation or member was not found.':status===409?'The email or staff record already has an active invitation or membership.':status===400?'The staff operation was rejected because its values or state are invalid.':'Staff operation could not be completed.';
+ return Object.assign(new Error(message),{status,expose:true});
+}
+
+async function findStaffInvitationUser(admin,email,invitationId){
+ const matches=[];let page=1;const perPage=1000;
+ while(true){
+  let result;
+  try{result=await admin.auth.admin.listUsers({page,perPage});}
+  catch{throw Object.assign(new Error('Staff invitation outcome is uncertain. Reconcile the invitation before retrying.'),{status:503,expose:true});}
+  if(!result||result.error)throw Object.assign(new Error('Staff invitation outcome could not be checked. Reconcile it before retrying.'),{status:503,expose:true});
+  const users=Array.isArray(result.data?.users)?result.data.users:[];
+  matches.push(...users.filter(user=>typeof user.email==='string'&&user.email.trim().toLowerCase()===email&&user.user_metadata?.[staffInvitationMarker]===invitationId));
+  if(users.length<perPage||result.data?.nextPage===null||result.data?.nextPage===undefined&&users.length===0)break;
+  page++;
+ }
+ if(matches.length>1)throw Object.assign(new Error('The staff invitation matches multiple Auth users. Manual reconciliation is required.'),{status:503,expose:true});
+ return matches[0]||null;
+}
+
+async function attachStaffInvitation(req,invitationId,userId){
+ const {error}=await req.auth.supabase.rpc('attach_farm_invitation_user',{p_invitation_id:invitationId,p_user_id:userId});
+ if(error)throw databaseError(error);
 }
 
 function createStaffRouter({authenticate=requireAuth,getAdminClient=getAdminSupabase,getEnv=readEnv}={}){
@@ -47,16 +70,33 @@ router.get('/',async(req,res,next)=>{
 router.post('/invitations',async(req,res,next)=>{
  const parsed=inviteSchema.safeParse(req.body);if(!parsed.success)return res.status(400).json({success:false,message:'Enter a valid email, staff role and permission set.'});
  try{
-  if(!await owner(req,res))return;
+  const farm=await owner(req,res);if(!farm)return;
   // Check server secret before creating a database invitation record.
   const admin=getAdminClient();
   const redirectTo=getEnv().SUPABASE_INVITE_REDIRECT_URL;
+  const {data:existing,error:existingError}=await req.auth.supabase.from('farm_staff_invitations')
+   .select('id,status,auth_user_id').eq('farm_id',farm.farm_id).eq('email',parsed.data.email).in('status',['PENDING','SENT']).maybeSingle();
+  if(existingError)throw existingError;
+  if(existing?.status==='SENT')throw Object.assign(new Error('This staff invitation has already been sent. Revoke it before creating another.'),{status:409,expose:true});
+  if(existing?.status==='PENDING'){
+   const recovered=await findStaffInvitationUser(admin,parsed.data.email,existing.id);
+   if(!recovered)throw Object.assign(new Error('Staff invitation outcome is uncertain. No second invitation was sent; reconcile the pending invitation before retrying.'),{status:503,expose:true});
+   await attachStaffInvitation(req,existing.id,recovered.id);
+   return res.json({success:true,invitationId:existing.id,email:parsed.data.email,role:parsed.data.role,status:'SENT',recovered:true});
+  }
   const created=await req.auth.supabase.rpc('create_farm_staff_invitation',{p_email:parsed.data.email,p_role:parsed.data.role,p_permissions:parsed.data.permissions});
   if(created.error)throw databaseError(created.error);
-  const invite=await admin.auth.admin.inviteUserByEmail(parsed.data.email,redirectTo?{redirectTo}:{});
-  if(invite.error){await req.auth.supabase.rpc('cancel_farm_staff_invitation',{p_invitation_id:created.data,p_reason:'INVITE_FAILED'});throw invite.error;}
-  const attached=await req.auth.supabase.rpc('attach_farm_invitation_user',{p_invitation_id:created.data,p_user_id:invite.data.user.id});
-  if(attached.error){await req.auth.supabase.rpc('cancel_farm_staff_invitation',{p_invitation_id:created.data,p_reason:'INVITE_FAILED'});throw databaseError(attached.error);}
+  let inviteUserId=null;
+  try{
+   const invite=await admin.auth.admin.inviteUserByEmail(parsed.data.email,{...(redirectTo?{redirectTo}:{}),data:{[staffInvitationMarker]:created.data}});
+   if(!invite.error&&invite.data?.user?.id)inviteUserId=invite.data.user.id;
+  }catch{/* Auth may create the user before a transport failure reaches this process. */}
+  if(!inviteUserId){
+   const recovered=await findStaffInvitationUser(admin,parsed.data.email,created.data);
+   if(!recovered)throw Object.assign(new Error('Staff invitation outcome is uncertain. No second invitation was sent; reconcile the pending invitation before retrying.'),{status:503,expose:true});
+   inviteUserId=recovered.id;
+  }
+  await attachStaffInvitation(req,created.data,inviteUserId);
   res.status(201).json({success:true,invitationId:created.data,email:parsed.data.email,role:parsed.data.role,status:'SENT'});
  }catch(error){next(error.code?databaseError(error):error);}
 });

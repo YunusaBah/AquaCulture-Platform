@@ -62,6 +62,18 @@ test('403 JSON and non-JSON errors are handled without leaking response bodies',
   await assert.rejects(html.get('/api/v1/farm'), error => error.status === 502 && !error.message.includes('proxy detail'))
 })
 
+test('admin database workflow readiness errors reach the UI without becoming success', async () => {
+  const client = createApiClient({
+    baseUrl: 'https://api.example.test', getAccessToken: async () => 'token',
+    fetchImpl: async () => jsonResponse(503, { success: false, message: 'The required database workflow is unavailable. Verify the migration and PostgREST schema cache.' }),
+  })
+  await assert.rejects(client.patch('/api/v1/admin/applications/11111111-1111-4111-8111-111111111111/status', { status: 'AWAITING_PAYMENT' }), error => {
+    assert.equal(error.status, 503)
+    assert.match(error.message, /migration and PostgREST schema cache/)
+    return true
+  })
+})
+
 test('CSV and empty responses are supported', async () => {
   const csv = createApiClient({
     baseUrl: 'https://api.example.test', getAccessToken: async () => 'token',
