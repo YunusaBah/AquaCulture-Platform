@@ -15,11 +15,13 @@ const waterManagementRoutes=require('./modules/farm/water-management.routes');
 const farmDashboardRoutes=require('./modules/farm/dashboard.routes');
 function createApp(){
  const app=express(),env=readEnv();
+ // Vercel terminates requests behind one trusted proxy; keep local development direct.
+ if(process.env.VERCEL==='1')app.set('trust proxy',1);
  const allowed=env.CORS_ORIGIN.split(',').map(v=>v.trim()).filter(Boolean);
  app.disable('x-powered-by');app.use(helmet());
  app.use(cors({origin(origin,cb){if(!origin||allowed.includes(origin))return cb(null,true);const e=new Error('Origin not allowed by CORS');e.status=403;return cb(e);},credentials:true}));
  app.use(express.json({limit:'32kb'}));app.use(express.urlencoded({extended:false,limit:'32kb'}));
- app.use('/api',rateLimit({windowMs:15*60*1000,limit:300,standardHeaders:'draft-8',legacyHeaders:false}));
+ app.use('/api',rateLimit({windowMs:15*60*1000,limit:300,standardHeaders:'draft-8',legacyHeaders:false,validate:{forwardedHeader:false}}));
  app.get('/',(_req,res)=>res.json({success:true,message:'AquaCulture Platform API',version:'1.0.0'}));
  app.use('/api/v1/health',healthRoutes);app.use('/api/v1/auth',authRoutes);app.use('/api/v1/applications',applicationRoutes);
  app.use('/api/v1/admin',adminRoutes);app.use('/api/v1/admin',adminPaymentRoutes);app.use('/api/v1/farm',farmRoutes);app.use('/api/v1/farm/staff',farmStaffRoutes);app.use('/api/v1/farm/water',waterManagementRoutes);app.use('/api/v1/farm/dashboard',farmDashboardRoutes);app.use('/api/v1/farm/operations',farmOperationsRoutes);
