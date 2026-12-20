@@ -27,7 +27,7 @@ function PublicHome() {
     ['bi-basket2','Feeding & inventory','Track feed usage, supplies and stock movements.'],
     ['bi-activity','Production records','Monitor stocking, mortality, harvest and farm performance.'],
     ['bi-people','Team permissions','Give owners, managers and workers the access they need.'],
-    ['bi-shop','Fish marketplace','Publish available harvests and receive customer orders.'],
+    ['bi-shop','Fish marketplace (planned)','Marketplace listings and customer ordering are not available yet.'],
   ]
   const steps = [
     ['01','Submit your farm application','Tell us about your farm and how to contact you.'],

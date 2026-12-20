@@ -4,13 +4,10 @@ const {requireAuth}=require('../../middleware/auth.middleware');
 const {getAdminSupabase}=require('../../config/supabase');
 const {readEnv}=require('../../config/env');
 
-const router=express.Router();
 const id=z.string().uuid();
 const permissionKeys=['ponds.manage','species.read','species.write','stocking.read','stocking.write','feeding.read','feeding.write','inventory.write','water_quality.read','water_quality.write','water_quality.manage','mortality.read','mortality.write','harvest.read','harvest.write','population.read','population.manage','production_cost.write','reports.read','financial_reports.read'];
 const permissionsSchema=z.record(z.string(),z.boolean()).refine(value=>Object.keys(value).every(key=>permissionKeys.includes(key)),'Unknown permission key');
-const inviteSchema=z.object({email:z.email().trim().toLowerCase().max(254),role:z.enum(['MANAGER','WORKER']),permissions:permissionsSchema.default({})}).strict();
-router.use(requireAuth);
-
+const inviteSchema=z.object({email:z.string().trim().toLowerCase().email().max(254),role:z.enum(['MANAGER','WORKER']),permissions:permissionsSchema.default({})}).strict();
 async function owner(req,res){
  const {data,error}=await req.auth.supabase.from('farm_memberships').select('farm_id,role,is_active,farms!inner(status)').eq('user_id',req.auth.user.id).eq('is_active',true).maybeSingle();
  if(error)throw error;
@@ -22,6 +19,10 @@ function databaseError(error){
  const status=error.code==='42501'?403:error.code==='P0002'?404:error.code==='23505'?409:error.code==='22023'||error.code==='23514'?400:500;
  return Object.assign(new Error(status===500?'Staff operation could not be completed.':error.message),{status});
 }
+
+function createStaffRouter({authenticate=requireAuth,getAdminClient=getAdminSupabase,getEnv=readEnv}={}){
+const router=express.Router();
+router.use(authenticate);
 
 // Invitation acceptance is available to an authenticated invitee without an
 // existing farm membership; the database binds it to the invited auth user.
@@ -48,10 +49,10 @@ router.post('/invitations',async(req,res,next)=>{
  try{
   if(!await owner(req,res))return;
   // Check server secret before creating a database invitation record.
-  const admin=getAdminSupabase();
+  const admin=getAdminClient();
+  const redirectTo=getEnv().SUPABASE_INVITE_REDIRECT_URL;
   const created=await req.auth.supabase.rpc('create_farm_staff_invitation',{p_email:parsed.data.email,p_role:parsed.data.role,p_permissions:parsed.data.permissions});
   if(created.error)throw databaseError(created.error);
-  const redirectTo=readEnv().SUPABASE_INVITE_REDIRECT_URL;
   const invite=await admin.auth.admin.inviteUserByEmail(parsed.data.email,redirectTo?{redirectTo}:{});
   if(invite.error){await req.auth.supabase.rpc('cancel_farm_staff_invitation',{p_invitation_id:created.data,p_reason:'INVITE_FAILED'});throw invite.error;}
   const attached=await req.auth.supabase.rpc('attach_farm_invitation_user',{p_invitation_id:created.data,p_user_id:invite.data.user.id});
@@ -80,4 +81,8 @@ router.patch('/members/:userId/status',async(req,res,next)=>{
  catch(error){next(error.code?databaseError(error):error);}
 });
 
+return router;
+}
+const router=createStaffRouter();
+router.createStaffRouter=createStaffRouter;
 module.exports=router;

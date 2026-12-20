@@ -19,13 +19,21 @@ async function membership(req){
  const {data:farm,error:farmError}=await req.auth.supabase.from('farms').select('id,status').eq('id',data.farm_id).maybeSingle();
  if(farmError)throw farmError;return farm?{...data,farm}:null;
 }
+function hasDelegatedPermission(m,permission){
+ const p=m.permissions||{};
+ if(m.role==='OWNER'||p[permission]===true)return true;
+ if(permission==='financial_reports.read')return false;
+ if(permission.endsWith('.read')&&p['reports.read']===true)return true;
+ return ['stocking.read','feeding.read','mortality.read','harvest.read','population.read'].includes(permission)
+  &&p['financial_reports.read']===true;
+}
 async function authorize(req,res,permission){
  const m=await membership(req);if(!m){res.status(403).json({success:false,code:'FARM_MEMBERSHIP_REQUIRED',message:'An active farm membership is required.'});return null;}
  if(m.farm.status!=='ACTIVE'){res.status(403).json({success:false,code:'FARM_INACTIVE',message:'This farm is suspended or inactive. Contact the platform team for assistance.'});return null;}
  let required=permission;
  if(permission==='reports.read'&&req.path.startsWith('/production-costs'))required='financial_reports.read';
  if(permission==='feeding.read'&&req.method==='GET'&&(req.path==='/feed-lots'||/^\/feeding\/[^/]+\/lots$/.test(req.path)))required='financial_reports.read';
- if(m.role!=='OWNER'&&m.permissions?.[required]!==true){res.status(403).json({success:false,message:'Your farm role does not have permission for this operation.'});return null;}return m;
+ if(!hasDelegatedPermission(m,required)){res.status(403).json({success:false,message:'Your farm role does not have permission for this operation.'});return null;}return m;
 }
 function parse(schema,req,res){const p=schema.safeParse(req.body);if(!p.success){res.status(400).json({success:false,message:'Invalid request details.',errors:p.error.issues.map(i=>({field:i.path.join('.'),message:i.message}))});return null;}return p.data;}
 function errorStatus(error){if(['23514','22023'].includes(error.code))return 400;if(error.code==='42501')return 403;if(error.code==='P0002')return 404;if(error.code==='23505')return 409;return 500;}

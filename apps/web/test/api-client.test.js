@@ -84,9 +84,10 @@ test('request cancellation is forwarded to fetch', async () => {
   assert.equal(signal, controller.signal)
 })
 
-test('localhost is only an implicit development fallback and is rejected in production', () => {
+test('localhost is only an implicit development fallback and production requires HTTPS', () => {
   assert.equal(resolveApiBaseUrl('', true), 'http://localhost:5000')
   assert.throws(() => resolveApiBaseUrl('', false), /not configured/)
   assert.throws(() => resolveApiBaseUrl('http://localhost:5000', false), /localhost/)
+  assert.throws(() => resolveApiBaseUrl('http://api.example.test', false), /HTTPS/)
   assert.equal(resolveApiBaseUrl('https://api.example.test/', false), 'https://api.example.test')
 })

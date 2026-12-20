@@ -37,8 +37,8 @@ export function resolveApiBaseUrl(configuredUrl, isDevelopment) {
   if (!['http:', 'https:'].includes(parsed.protocol)) {
     throw new ApiClientError('The configured API URL must use HTTP or HTTPS.')
   }
-  if (!isDevelopment && isLoopback(parsed.hostname)) {
-    throw new ApiClientError('A production build cannot use a localhost API URL.')
+  if (!isDevelopment && (parsed.protocol !== 'https:' || isLoopback(parsed.hostname))) {
+    throw new ApiClientError('A production build requires an HTTPS API URL outside localhost.')
   }
   return value.replace(/\/+$/, '')
 }

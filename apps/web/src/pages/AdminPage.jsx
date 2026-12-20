@@ -6,6 +6,41 @@ import './AdminPage.css'
 
 const STATUSES = ['PENDING', 'AWAITING_PAYMENT', 'PAYMENT_REVIEW', 'APPROVED', 'REJECTED']
 
+function FarmAdministration({ request, busy, setBusy, setNotice, reloadKey }) {
+  const [farms, setFarms] = useState([])
+  const [selectedFarm, setSelectedFarm] = useState(null)
+  const [audit, setAudit] = useState([])
+  const [reason, setReason] = useState('')
+  const load = useCallback(async () => {
+    setBusy(true)
+    try { const result = await request('/farms'); setFarms(result.farms || []) }
+    catch (error) { setNotice(error.message) }
+    finally { setBusy(false) }
+  }, [request, setBusy, setNotice])
+  useEffect(() => { const timer = window.setTimeout(() => { void load() }, 0); return () => window.clearTimeout(timer) }, [load, reloadKey])
+
+  async function selectFarm(farm) {
+    setSelectedFarm(farm); setReason(''); setAudit([])
+    try { const result = await request(`/farms/${farm.id}/audit`); setAudit(result.audit || []) }
+    catch (error) { setNotice(error.message) }
+  }
+  async function changeStatus() {
+    if (!selectedFarm || reason.trim().length < 3) return
+    const status = selectedFarm.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE'
+    if (!window.confirm(`${status === 'SUSPENDED' ? 'Suspend' : 'Reactivate'} ${selectedFarm.name}? The reason is recorded.`)) return
+    setBusy(true)
+    try {
+      const result = await request(`/farms/${selectedFarm.id}/status`, { method: 'PATCH', body: { status, reason: reason.trim() } })
+      setSelectedFarm(result.farm); setReason(''); await load()
+      const events = await request(`/farms/${selectedFarm.id}/audit`); setAudit(events.audit || [])
+      setNotice(`Farm ${status.toLowerCase()} successfully.`)
+    } catch (error) { setNotice(error.message) }
+    finally { setBusy(false) }
+  }
+
+  return <div className="admin-content-grid"><section className="admin-list-card"><div className="admin-card-heading"><h2>Provisioned farms</h2><span className="badge text-bg-light">{farms.length}</span></div>{farms.length ? <div className="table-responsive"><table className="table align-middle mb-0"><thead><tr><th>Farm</th><th>Location</th><th>Status</th><th /></tr></thead><tbody>{farms.map(farm => <tr key={farm.id} className={selectedFarm?.id === farm.id ? 'table-success' : ''}><td><strong>{farm.name}</strong><small className="d-block text-secondary">{farm.slug}</small></td><td>{farm.location}</td><td><span className={`badge ${farm.status === 'ACTIVE' ? 'text-bg-success' : farm.status === 'SUSPENDED' ? 'text-bg-warning' : 'text-bg-secondary'}`}>{farm.status}</span></td><td><button className="btn btn-sm btn-outline-success" onClick={() => void selectFarm(farm)}>Review</button></td></tr>)}</tbody></table></div> : <div className="admin-empty">{busy ? 'Loading farms…' : 'No provisioned farms found.'}</div>}</section><section className="admin-detail-card"><div className="admin-card-heading"><h2>Farm details and audit</h2>{selectedFarm && <span className="badge text-bg-light">{selectedFarm.status}</span>}</div>{!selectedFarm ? <div className="admin-empty"><strong>Select a farm</strong><span>Farm status and audit history appear here.</span></div> : <div className="admin-detail-body"><h3>{selectedFarm.name}</h3><dl><dt>Farm ID</dt><dd><code>{selectedFarm.id}</code></dd><dt>Slug</dt><dd>{selectedFarm.slug}</dd><dt>Location</dt><dd>{selectedFarm.location}</dd><dt>Created</dt><dd>{new Date(selectedFarm.created_at).toLocaleString()}</dd></dl>{selectedFarm.status !== 'CLOSED' && <div className="admin-approve-box"><label className="form-label" htmlFor="farm-status-reason">Administrative reason</label><textarea className="form-control mb-2" id="farm-status-reason" minLength="3" maxLength="500" required value={reason} onChange={event => setReason(event.target.value)} /><button className={`btn ${selectedFarm.status === 'ACTIVE' ? 'btn-outline-danger' : 'btn-success'}`} disabled={busy || reason.trim().length < 3} onClick={() => void changeStatus()}>{selectedFarm.status === 'ACTIVE' ? 'Suspend farm' : 'Reactivate farm'}</button></div>}<h4 className="mt-4">Recent audit history</h4>{audit.length ? <div className="table-responsive"><table className="table table-sm"><thead><tr><th>Action</th><th>Time</th><th>Reason / details</th></tr></thead><tbody>{audit.map(row => <tr key={row.id}><td>{row.action.replaceAll('_', ' ')}</td><td>{new Date(row.created_at).toLocaleString()}</td><td>{row.metadata?.reason || row.metadata?.to || '—'}</td></tr>)}</tbody></table></div> : <p className="text-secondary">No farm audit entries.</p>}</div>}</section></div>
+}
+
 function AdminWorkspace({ session }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -17,6 +52,8 @@ function AdminWorkspace({ session }) {
   const [payments, setPayments] = useState([])
   const [ownerEmail, setOwnerEmail] = useState('')
   const [paymentForm, setPaymentForm] = useState({ amount: '', currency: 'GMD', paymentMethod: '', paymentReference: '' })
+  const [view, setView] = useState('applications')
+  const [farmReload, setFarmReload] = useState(0)
 
   const request = useCallback(async (path, options = {}) => {
     return apiClient.request(`/api/v1/admin${path}`, options)
@@ -129,9 +166,10 @@ function AdminWorkspace({ session }) {
   </form></main>
 
   return <div className="admin-shell">
-    <aside className="admin-sidebar"><a href="/" className="admin-brand"><span className="brand-mark"><i className="bi bi-water" /></span><span>AquaCulture<small>Platform console</small></span></a><div className="admin-side-label">WORKSPACE</div><div className="admin-side-active"><i className="bi bi-inbox" /> Applications</div><div className="admin-side-foot"><div className="admin-avatar">{(session.user.email || 'A').slice(0,1).toUpperCase()}</div><div className="text-truncate"><strong>{session.user.email}</strong><small>Platform administrator</small></div><button className="btn btn-sm btn-outline-light ms-auto" onClick={signOut} title="Sign out"><i className="bi bi-box-arrow-right" /></button></div></aside>
-    <main className="admin-main"><header className="admin-topbar"><div><span className="eyebrow">ADMINISTRATION</span><h1>Farm applications</h1><p className="text-secondary mb-0">Review applications, record payments and approve farm workspaces.</p></div><button className="btn btn-outline-success" onClick={loadApplications} disabled={busy}><i className="bi bi-arrow-clockwise me-2" />Refresh</button></header>
+    <aside className="admin-sidebar"><a href="/" className="admin-brand"><span className="brand-mark"><i className="bi bi-water" /></span><span>AquaCulture<small>Platform console</small></span></a><div className="admin-side-label">WORKSPACE</div><button type="button" className={`btn text-start ${view === 'applications' ? 'btn-success' : 'btn-outline-light'}`} onClick={() => setView('applications')}><i className="bi bi-inbox me-2" />Applications</button><button type="button" className={`btn text-start mt-2 ${view === 'farms' ? 'btn-success' : 'btn-outline-light'}`} onClick={() => setView('farms')}><i className="bi bi-building me-2" />Farms</button><div className="admin-side-foot"><div className="admin-avatar">{(session.user.email || 'A').slice(0,1).toUpperCase()}</div><div className="text-truncate"><strong>{session.user.email}</strong><small>Platform administrator</small></div><button className="btn btn-sm btn-outline-light ms-auto" onClick={signOut} title="Sign out"><i className="bi bi-box-arrow-right" /></button></div></aside>
+    <main className="admin-main"><header className="admin-topbar"><div><span className="eyebrow">ADMINISTRATION</span><h1>{view === 'applications' ? 'Farm applications' : 'Provisioned farms'}</h1><p className="text-secondary mb-0">{view === 'applications' ? 'Review applications, record payments and approve farm workspaces.' : 'Review tenant status and audited farm lifecycle changes.'}</p></div><button className="btn btn-outline-success" onClick={view === 'applications' ? loadApplications : () => setFarmReload(value => value + 1)} disabled={busy}><i className="bi bi-arrow-clockwise me-2" />Refresh</button></header>
       {notice && <div className="alert alert-info" role="status">{notice}<button className="btn-close float-end" onClick={()=>setNotice('')} aria-label="Dismiss" /></div>}
+      {view === 'farms' ? <FarmAdministration request={request} busy={busy} setBusy={setBusy} setNotice={setNotice} reloadKey={farmReload} /> : <>
       <section className="admin-stat-row"><article><span>Current queue</span><strong>{applications.length}</strong><small>{filter.replaceAll('_',' ').toLowerCase()} applications</small></article><article><span>Selected status</span><strong>{filter === 'PENDING' ? 'New' : filter === 'PAYMENT_REVIEW' ? 'Review' : 'Queue'}</strong><small>Use the filter to change the queue</small></article></section>
       <div className="admin-content-grid"><section className="admin-list-card"><div className="admin-card-heading"><h2>Applications</h2><select className="form-select form-select-sm" value={filter} onChange={e=>{setFilter(e.target.value);setSelected(null)}} aria-label="Filter applications">{STATUSES.map(s=><option key={s} value={s}>{s.replaceAll('_',' ')}</option>)}</select></div>
         {busy && !applications.length ? <div className="admin-empty">Loading applications…</div> : applications.length ? <div className="table-responsive"><table className="table align-middle mb-0"><thead><tr><th>Farm / Applicant</th><th>Location</th><th>Submitted</th><th /></tr></thead><tbody>{applications.map(app=><tr key={app.id} className={selected?.id===app.id?'table-success':''}><td><strong>{app.farm_name}</strong><small className="d-block text-secondary">{app.applicant_name}</small></td><td>{app.location}</td><td>{new Date(app.created_at).toLocaleDateString()}</td><td><button className="btn btn-sm btn-outline-success" onClick={()=>openApplication(app)}>Review</button></td></tr>)}</tbody></table></div> : <div className="admin-empty"><i className="bi bi-inbox" /><strong>No applications in this queue</strong><span>New submissions will appear here.</span></div>}
@@ -146,7 +184,7 @@ function AdminWorkspace({ session }) {
           {selected.status==='AWAITING_PAYMENT'&&<button className="btn btn-outline-danger mt-3" disabled={busy} onClick={()=>changeStatus('REJECTED')}>Reject application</button>}
           {selected.status==='PAYMENT_REVIEW'&&<div className="admin-approve-box mt-3"><h5>Approve and invite farm owner</h5><p className="small text-secondary">Approval requires at least one payment marked VERIFIED. This creates the tenant and owner membership.</p><label className="form-label" htmlFor="owner-email">Owner invitation email</label><input id="owner-email" className="form-control mb-2" type="email" required value={ownerEmail} onChange={e=>setOwnerEmail(e.target.value)}/><button className="btn btn-success w-100" disabled={busy||!payments.some(p=>p.status==='VERIFIED')} onClick={approve}>Approve farm & invite owner</button></div>}
         </div>}
-      </section></div>
+      </section></div></>}
     </main>
   </div>
 }

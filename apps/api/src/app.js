@@ -24,7 +24,7 @@ function createApp(){
  app.use('/api/v1/health',healthRoutes);app.use('/api/v1/auth',authRoutes);app.use('/api/v1/applications',applicationRoutes);
  app.use('/api/v1/admin',adminRoutes);app.use('/api/v1/admin',adminPaymentRoutes);app.use('/api/v1/farm',farmRoutes);app.use('/api/v1/farm/staff',farmStaffRoutes);app.use('/api/v1/farm/water',waterManagementRoutes);app.use('/api/v1/farm/dashboard',farmDashboardRoutes);app.use('/api/v1/farm/operations',farmOperationsRoutes);
  app.use((_req,res)=>res.status(404).json({success:false,message:'API endpoint not found'}));
- app.use((error,_req,res,_next)=>{const status=Number.isInteger(error.status)?error.status:500;if(status>=500)console.error('API error:',error.message);res.status(status).json({success:false,message:status>=500?'Internal server error':error.message});});
+ app.use((error,_req,res,_next)=>{const status=Number.isInteger(error.status)?error.status:500;if(status>=500)console.error('API request failed',{status,code:typeof error.code==='string'?error.code:'INTERNAL'});res.status(status).json({success:false,message:status>=500?'Internal server error':error.message});});
  return app;
 }
 module.exports={createApp};
