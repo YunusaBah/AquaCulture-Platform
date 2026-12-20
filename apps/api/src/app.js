@@ -27,4 +27,9 @@ function createApp(){
  app.use((error,_req,res,_next)=>{const status=Number.isInteger(error.status)?error.status:500;if(status>=500)console.error('API request failed',{status,code:typeof error.code==='string'?error.code:'INTERNAL',operation:typeof error.operation==='string'?error.operation:'unclassified'});const safeMessages={400:'Request is invalid.',401:'Authentication required.',403:'Access denied.',404:'Resource not found.',409:'Request conflicts with the current state.',413:'Request body is too large.',415:'Unsupported content type.',429:'Too many requests.'};const parserError=typeof error.type==='string'&&['entity.parse.failed','entity.too.large','encoding.unsupported','request.aborted','request.size.invalid'].includes(error.type);const message=error.expose===true&&!parserError?error.message:status>=500?'Internal server error':safeMessages[status]||'Request failed.';res.status(status).json({success:false,message});});
  return app;
 }
-module.exports={createApp};
+
+// Vercel's Node runtime expects the Express application as the module export.
+// Keep createApp attached for the existing local server and Vercel adapter.
+const app=createApp();
+module.exports=app;
+module.exports.createApp=createApp;
