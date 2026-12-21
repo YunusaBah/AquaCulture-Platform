@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { Children, cloneElement, isValidElement, useCallback, useEffect, useState } from 'react'
 import { apiClient } from '../lib/api.js'
 import ProductionCosting from './ProductionCosting'
 import StaffManagement from './StaffManagement'
@@ -9,16 +9,28 @@ const tabs = [['dashboard','Dashboard','bi-grid'],['overview','Operations','bi-s
 
 function FarmOperations({ ponds = [], permissions = {}, isOwner = false, activeModule = 'dashboard', onModuleChange = () => {} }) {
   const tab=activeModule; const setTab=onModuleChange; const [data,setData]=useState({species:[],inventory:[],population:[],movements:[],stocking:[],feeding:[],water:[],mortality:[],harvest:[],thresholds:[],batches:[],reports:null})
-  const [busy,setBusy]=useState(false); const [error,setError]=useState(''); const [notice,setNotice]=useState(''); const [editingSpecies,setEditingSpecies]=useState(null)
+  const [busy,setBusy]=useState(false); const [error,setError]=useState(''); const [notice,setNotice]=useState(''); const [editingSpecies,setEditingSpecies]=useState(null); const [activeForm,setActiveForm]=useState(null)
   const can=key=>isOwner||permissions[key]===true||(key!=='financial_reports.read'&&key.endsWith('.read')&&permissions['reports.read']===true)||(['stocking.read','feeding.read','mortality.read','harvest.read','population.read'].includes(key)&&permissions['financial_reports.read']===true)
   const call=useCallback((path,options={})=>apiClient.request(`/api/v1/farm/operations${path}`,options),[])
   const farmCall=useCallback((path,options={})=>apiClient.request(`/api/v1/farm${path}`,options),[])
   const refresh=useCallback(async()=>{setBusy(true);setError('');try{const optional=path=>call(path).catch(error=>error.status===403&&!['FARM_MEMBERSHIP_REQUIRED','FARM_INACTIVE'].includes(error.code)?{}:Promise.reject(error));const [species,inventory,population,movements,stocking,feeding,water,thresholds,mortality,harvest,costs]=await Promise.all([optional('/species'),optional('/inventory'),optional('/population'),optional('/population/movements?limit=50'),optional('/stocking?limit=20'),optional('/feeding?limit=20'),optional('/water-quality?limit=20'),optional('/water-quality/thresholds'),optional('/mortality?limit=20'),optional('/harvest?limit=20'),optional('/production-costs')]);setData(current=>({...current,species:species.species||[],inventory:inventory.inventory||[],population:population.populations||[],movements:movements.movements||[],stocking:stocking.records||[],feeding:feeding.records||[],water:water.records||[],mortality:mortality.records||[],harvest:harvest.records||[],thresholds:thresholds.thresholds||[],batches:costs.batches||[]}))}catch(e){setError(e.message)}finally{setBusy(false)}},[call])
   useEffect(()=>{const timer=window.setTimeout(()=>{void refresh()},0);return()=>window.clearTimeout(timer)},[refresh])
-  async function submit(event,path,transform=(v)=>v){event.preventDefault();const form=event.currentTarget;const body=Object.fromEntries(new FormData(form));for(const [k,v] of Object.entries(body))if(v==='')body[k]=null;setBusy(true);setError('');setNotice('');try{await call(path,{method:path==='/water-quality/thresholds'?'PUT':path.startsWith('/species/')?'PATCH':'POST',body:JSON.stringify(transform(body))});form.reset();setEditingSpecies(null);setNotice('Record saved successfully.');await refresh()}catch(e){setError(e.message)}finally{setBusy(false)}}
+  async function submit(event,path,transform=(v)=>v){event.preventDefault();const form=event.currentTarget;const body=Object.fromEntries(new FormData(form));for(const [k,v] of Object.entries(body))if(v==='')body[k]=null;setBusy(true);setError('');setNotice('');try{await call(path,{method:path==='/water-quality/thresholds'?'PUT':path.startsWith('/species/')?'PATCH':'POST',body:JSON.stringify(transform(body))});form.reset();setEditingSpecies(null);setNotice('Record saved successfully.');setActiveForm(null);await refresh()}catch(e){setError(e.message)}finally{setBusy(false)}}
   const fields=(items)=><div className="row g-3">{items.map(([key,label,type='text',required=true,options])=><div className="col-md-6" key={key}><label className="form-label" htmlFor={`op-${key}`}>{label}</label>{options?<select className="form-select" id={`op-${key}`} name={key} required={required}><option value="">Choose…</option>{options.map(([value,text])=><option key={value} value={value}>{text}</option>)}</select>:<input className="form-control" id={`op-${key}`} name={key} type={type} required={required} defaultValue={editingSpecies?.[key]??''} step={key==='quantity'?'1':type==='number'?'any':undefined} min={key==='quantityDelta'?undefined:key==='quantity'?'1':type==='number'?'0':undefined}/>}</div>)}</div>
   const pondOptions=ponds.map(p=>[p.id,p.name]); const speciesOptions=data.species.filter(s=>s.is_active).map(s=>[s.id,s.common_name]);
-  const pane=(title,description,form)=><section className="farm-card"><div className="farm-card-title"><div><span className="eyebrow">FARM OPERATIONS</span><h2>{title}</h2><p className="text-secondary">{description}</p></div><button className="btn btn-sm btn-outline-success" onClick={()=>void refresh()} disabled={busy} aria-label="Refresh records"><i className="bi bi-arrow-clockwise"/></button></div>{form}</section>
+  function formActions(node,path='entry') {
+    if(Array.isArray(node))return node.map((child,index)=>formActions(child,`${path}-${index}`))
+    if(!isValidElement(node))return node
+    if(node.type==='form'){
+      const children=Children.toArray(node.props.children)
+      const heading=children.find(child=>isValidElement(child)&&typeof child.type==='string'&&/^h[1-6]$/.test(child.type))
+      const title=heading?Children.toArray(heading.props.children).join(''):'Record new entry'
+      return <button key={path} type="button" className="btn btn-outline-success farm-form-launch" onClick={()=>setActiveForm({key:path,title,element:node})}><i className="bi bi-plus-circle me-2"/>{title}</button>
+    }
+    if(!node.props?.children)return node
+    return cloneElement(node,undefined,formActions(node.props.children,path))
+  }
+  const pane=(title,description,form)=><section className="farm-card"><div className="farm-card-title"><div><span className="eyebrow">FARM OPERATIONS</span><h2>{title}</h2><p className="text-secondary">{description}</p></div><button className="btn btn-sm btn-outline-success" onClick={()=>void refresh()} disabled={busy} aria-label="Refresh records"><i className="bi bi-arrow-clockwise"/></button></div>{formActions(form)}{activeForm&&<div className="farm-modal-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)setActiveForm(null)}}><section className="farm-modal-panel farm-operation-modal" role="dialog" aria-modal="true" aria-labelledby="operation-modal-title"><div className="farm-modal-heading"><h3 id="operation-modal-title">{activeForm.title}</h3><button type="button" className="btn-close" aria-label="Close form" onClick={()=>setActiveForm(null)}/></div>{activeForm.element}</section></div>}</section>
   return <section id="operations" className="farm-operations">
     {error&&<div className="alert alert-danger" role="alert">{error}</div>}{notice&&<div className="alert alert-success" role="status">{notice}</div>}{busy&&<div className="small text-secondary mb-2" role="status">Loading farm records…</div>}
     {tab==='dashboard'&&can('reports.read')&&<FarmDashboard call={farmCall} ponds={ponds}/>}
