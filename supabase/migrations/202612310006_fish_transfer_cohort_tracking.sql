@@ -33,6 +33,8 @@ create table public.fish_transfers (
  transport_losses integer not null default 0 check(transport_losses>=0 and transport_losses<=quantity_sent),
  quantity_received integer generated always as (quantity_sent-transport_losses) stored,
  transfer_cost numeric(14,2) not null default 0 check(transfer_cost>=0),
+ source_cost_removed numeric(14,2) not null default 0 check(source_cost_removed>=0),
+ transport_loss_cost numeric(14,2) not null default 0 check(transport_loss_cost>=0),
  reason text not null check(char_length(trim(reason)) between 3 and 80),
  observations text not null default '' check(char_length(observations)<=2000),
  transferred_at timestamptz not null,
@@ -99,7 +101,7 @@ create or replace function public.record_fish_transfer(
 returns uuid language plpgsql security definer set search_path='' as $$
 declare
  fid uuid; transfer_id uuid; dest_batch_id uuid; source_batch record;
- transferred_cost numeric(14,2); received integer; out_movement uuid; in_movement uuid;
+ transferred_cost numeric(14,2); source_cost_removed numeric(14,2); loss_cost numeric(14,2); received integer; out_movement uuid; in_movement uuid;
  first_pond uuid; second_pond uuid;
 begin
  select m.farm_id into fid
@@ -132,18 +134,22 @@ begin
  if not private.has_farm_permission(fid,'stocking.write') then raise exception 'Not authorized' using errcode='42501'; end if;
 
  received:=p_quantity_sent-p_transport_losses;
- transferred_cost:=case when p_quantity_sent=source_batch.live_quantity then round(source_batch.remaining_cost,2)
+ source_cost_removed:=case when p_quantity_sent=source_batch.live_quantity then round(source_batch.remaining_cost,2)
    else round(source_batch.remaining_cost*p_quantity_sent/source_batch.live_quantity,2) end;
+ transferred_cost:=case when p_quantity_sent=source_batch.live_quantity then round(source_cost_removed*received/p_quantity_sent,2)
+   else round(source_batch.remaining_cost*received/source_batch.live_quantity,2) end;
+ loss_cost:=greatest(0,source_cost_removed-transferred_cost);
 
  insert into public.fish_transfers(farm_id,source_pond_id,destination_pond_id,source_batch_id,species_id,
-  quantity_sent,transport_losses,transfer_cost,reason,observations,transferred_at,created_by)
+  quantity_sent,transport_losses,transfer_cost,source_cost_removed,transport_loss_cost,reason,observations,transferred_at,created_by)
  values(fid,p_source_pond_id,p_destination_pond_id,p_source_batch_id,source_batch.species_id,
-  p_quantity_sent,p_transport_losses,transferred_cost,trim(p_reason),coalesce(p_observations,''),p_transferred_at,auth.uid())
+  p_quantity_sent,p_transport_losses,transferred_cost,source_cost_removed,loss_cost,trim(p_reason),coalesce(p_observations,''),p_transferred_at,auth.uid())
  returning id into transfer_id;
 
  update public.production_batches
  set live_quantity=live_quantity-p_quantity_sent,
-     remaining_cost=greatest(0,remaining_cost-transferred_cost),
+     remaining_cost=greatest(0,remaining_cost-source_cost_removed),
+     mortality_quantity=mortality_quantity+p_transport_losses,
      is_closed=(live_quantity-p_quantity_sent=0)
  where id=p_source_batch_id;
 
@@ -167,13 +173,18 @@ begin
  values(fid,dest_batch_id,'ADJUSTMENT',transferred_cost,received,'fish_transfers',transfer_id,
   'Carried-forward production cost from source cohort',auth.uid())
  on conflict(batch_id,entry_type,source_type,source_id) do nothing;
+ if loss_cost>0 then
+  insert into public.production_cost_ledger(farm_id,batch_id,entry_type,amount,quantity,source_type,source_id,description,actor_user_id)
+  values(fid,p_source_batch_id,'MORTALITY_LOSS',loss_cost,p_transport_losses,'fish_transfers',transfer_id,
+   'Fish lost during transport',auth.uid()) on conflict(batch_id,entry_type,source_type,source_id) do nothing;
+ end if;
 
  insert into public.audit_logs(farm_id,actor_user_id,action,entity_type,entity_id,metadata)
  values(fid,auth.uid(),'FISH_TRANSFER_RECORDED','fish_transfers',transfer_id,
   jsonb_build_object('source_pond_id',p_source_pond_id,'destination_pond_id',p_destination_pond_id,
    'source_batch_id',p_source_batch_id,'destination_batch_id',dest_batch_id,
    'quantity_sent',p_quantity_sent,'transport_losses',p_transport_losses,'quantity_received',received,
-   'transfer_cost',transferred_cost,'reason',trim(p_reason)));
+   'transfer_cost',transferred_cost,'source_cost_removed',source_cost_removed,'transport_loss_cost',loss_cost,'reason',trim(p_reason)));
  return transfer_id;
 end $$;
 
