@@ -58,7 +58,7 @@ create index production_batches_origin_batch_idx on public.production_batches(or
 
 alter table public.fish_transfers enable row level security;
 create policy fish_transfers_read on public.fish_transfers for select to authenticated
- using(private.has_farm_permission(farm_id,'population.read'));
+ using(private.has_farm_permission(farm_id,'stocking.read') or private.has_farm_permission(farm_id,'population.read'));
 revoke all on public.fish_transfers from anon,authenticated;
 grant select on public.fish_transfers to authenticated;
 
