@@ -7,8 +7,8 @@ import FarmDashboard from './FarmDashboard'
 
 const tabs = [['dashboard','Dashboard','bi-grid'],['overview','Operations','bi-speedometer2'],['costing','Production costing','bi-cash-coin'],['species','Species','bi-fish'],['stocking','Stocking','bi-box-arrow-in-down'],['feeding','Feeding & inventory','bi-basket2'],['water-quality','Water quality','bi-droplet-half'],['water-management','Water changes','bi-arrow-repeat'],['mortality','Mortality','bi-activity'],['harvest','Harvest','bi-basket'],['population','Population','bi-bar-chart'],['reports','Reports','bi-file-earmark-bar-graph'],['staff','Staff','bi-people']]
 
-function FarmOperations({ ponds = [], permissions = {}, isOwner = false }) {
-  const [tab,setTab]=useState('dashboard'); const [data,setData]=useState({species:[],inventory:[],population:[],movements:[],stocking:[],feeding:[],water:[],mortality:[],harvest:[],thresholds:[],batches:[],reports:null})
+function FarmOperations({ ponds = [], permissions = {}, isOwner = false, activeModule = 'dashboard', onModuleChange = () => {} }) {
+  const tab=activeModule; const setTab=onModuleChange; const [data,setData]=useState({species:[],inventory:[],population:[],movements:[],stocking:[],feeding:[],water:[],mortality:[],harvest:[],thresholds:[],batches:[],reports:null})
   const [busy,setBusy]=useState(false); const [error,setError]=useState(''); const [notice,setNotice]=useState(''); const [editingSpecies,setEditingSpecies]=useState(null)
   const can=key=>isOwner||permissions[key]===true||(key!=='financial_reports.read'&&key.endsWith('.read')&&permissions['reports.read']===true)||(['stocking.read','feeding.read','mortality.read','harvest.read','population.read'].includes(key)&&permissions['financial_reports.read']===true)
   const call=useCallback((path,options={})=>apiClient.request(`/api/v1/farm/operations${path}`,options),[])
@@ -20,7 +20,6 @@ function FarmOperations({ ponds = [], permissions = {}, isOwner = false }) {
   const pondOptions=ponds.map(p=>[p.id,p.name]); const speciesOptions=data.species.filter(s=>s.is_active).map(s=>[s.id,s.common_name]);
   const pane=(title,description,form)=><section className="farm-card"><div className="farm-card-title"><div><span className="eyebrow">FARM OPERATIONS</span><h2>{title}</h2><p className="text-secondary">{description}</p></div><button className="btn btn-sm btn-outline-success" onClick={()=>void refresh()} disabled={busy} aria-label="Refresh records"><i className="bi bi-arrow-clockwise"/></button></div>{form}</section>
   return <section id="operations" className="farm-operations">
-    <nav className="farm-operation-nav" aria-label="Farm operations">{tabs.filter(([id])=>id==='dashboard'?can('reports.read'):id==='overview'||(id==='staff'?isOwner:id==='costing'?can('financial_reports.read'):can(({species:'species.read',stocking:'stocking.read',feeding:'feeding.read','water-quality':'water_quality.read','water-management':'water_quality.read',mortality:'mortality.read',harvest:'harvest.read',population:'population.read',reports:'reports.read'})[id]))).map(([id,label,icon])=><button key={id} type="button" className={`btn btn-sm ${tab===id?'btn-success':'btn-outline-success'}`} onClick={()=>setTab(id)}><i className={`bi ${icon} me-1`}/>{label}</button>)}</nav>
     {error&&<div className="alert alert-danger" role="alert">{error}</div>}{notice&&<div className="alert alert-success" role="status">{notice}</div>}{busy&&<div className="small text-secondary mb-2" role="status">Loading farm records…</div>}
     {tab==='dashboard'&&can('reports.read')&&<FarmDashboard call={farmCall} ponds={ponds}/>}
     {tab==='staff'&&isOwner&&<StaffManagement call={farmCall}/>}
