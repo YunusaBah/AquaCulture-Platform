@@ -127,8 +127,11 @@ begin
  if fid is null or not private.has_farm_permission(fid,'stocking.write') then
   raise exception 'Not authorized' using errcode='42501';
  end if;
+ if p_source_pond_id is null or p_source_batch_id is null or p_destination_pond_id is null or p_transferred_at is null then
+  raise exception 'Source, destination, cohort and transfer date are required' using errcode='22023';
+ end if;
  if p_source_pond_id=p_destination_pond_id then raise exception 'Source and destination ponds must differ' using errcode='22023'; end if;
- if p_quantity_sent is null or p_quantity_sent<=0 or coalesce(p_transport_losses,0)<0 or p_transport_losses>=p_quantity_sent then
+ if p_quantity_sent is null or p_quantity_sent<=0 or p_transport_losses is null or p_transport_losses<0 or p_transport_losses>=p_quantity_sent then
   raise exception 'Transfer quantity and transport losses are invalid' using errcode='22023';
  end if;
  if nullif(trim(p_reason),'') is null or char_length(trim(p_reason))>80 or char_length(coalesce(p_observations,''))>2000 then
