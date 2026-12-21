@@ -3,6 +3,10 @@
 begin;
 select plan(158);
 
+-- Temporary inspection grants for assertions below. The enclosing transaction
+-- rolls these back; production migrations keep the private table restricted.
+grant select on private.farm_application_approval_claims to authenticated;
+
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,created_at,updated_at)
 values
  ('a7000000-0000-4000-8000-000000000001','authenticated','authenticated','audit-admin@example.test','',now(),now(),now()),

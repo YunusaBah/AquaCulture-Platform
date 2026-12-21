@@ -3,6 +3,10 @@
 begin;
 select plan(35);
 
+-- This fixture reads immutable source rows for reconciliation assertions.
+-- The temporary grant is rolled back with the fixture transaction.
+grant select on public.stocking_events to authenticated;
+
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,created_at,updated_at)
 values ('a2000000-0000-4000-8000-000000000001','authenticated','authenticated','cost-behavior-owner@example.test','',now(),now(),now());
 insert into public.farms(id,name,slug,location)
