@@ -1,7 +1,7 @@
 -- End-to-end costing RPC cases for a disposable local Supabase database.
 -- These cases were not executable in the current environment (no local Postgres).
 begin;
-select plan(23);
+select plan(31);
 
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,created_at,updated_at)
 values ('a2000000-0000-4000-8000-000000000001','authenticated','authenticated','cost-behavior-owner@example.test','',now(),now(),now());
@@ -97,6 +97,39 @@ select is((select count(*)::integer from public.farm_feeding_events_financial wh
  'manual feeding is retained and explicitly marked uncosted');
 select is((select sum(live_quantity)::integer from public.production_batches where pond_id='d2000000-0000-4000-8000-000000000001'),96,
  'population movement reconciliation preserves the expected live population');
+
+create temporary table fish_transfer_fixture as
+select id source_batch_id,remaining_cost before_cost,
+ (select count(*) from public.stocking_events) stocking_count
+from public.production_batches where pond_id='d2000000-0000-4000-8000-000000000001' and initial_quantity=30;
+create temporary table fish_transfer_result as
+select public.record_fish_transfer(
+ 'd2000000-0000-4000-8000-000000000001',
+ (select source_batch_id from fish_transfer_fixture),
+ 'd2000000-0000-4000-8000-000000000002',
+ 5,1,now(),'Pond maintenance','Move fish after pond maintenance'
+) transfer_id;
+
+select is((select quantity_received from public.fish_transfers where id=(select transfer_id from fish_transfer_result)),4,
+ 'transfer records the actual quantity received after transport losses');
+select is((select live_quantity from public.production_batches where id=(select source_batch_id from fish_transfer_fixture)),23,
+ 'source cohort is reduced by the full quantity sent');
+select is((select live_quantity from public.production_batches where parent_batch_id=(select source_batch_id from fish_transfer_fixture) and cohort_type='TRANSFER'),4,
+ 'destination pond receives a distinct transfer cohort');
+select is((select origin_batch_id from public.production_batches where parent_batch_id=(select source_batch_id from fish_transfer_fixture)),(select source_batch_id from fish_transfer_fixture),
+ 'destination cohort retains original stocking lineage');
+select is((select sum(quantity_delta)::integer from public.operational_population_movements where source_id=(select transfer_id from fish_transfer_result) and movement_type='TRANSFER_OUT'),-5,
+ 'source population ledger records all fish sent exactly once');
+select is((select sum(quantity_delta)::integer from public.operational_population_movements where source_id=(select transfer_id from fish_transfer_result) and movement_type='TRANSFER_IN'),4,
+ 'destination population ledger records only fish received');
+select is((select count(*)::integer from public.stocking_events),(select stocking_count::integer from fish_transfer_fixture),
+ 'a fish transfer never creates a new stocking event');
+select ok(abs(
+ (select remaining_cost from public.production_batches where id=(select source_batch_id from fish_transfer_fixture))
+ +(select remaining_cost from public.production_batches where parent_batch_id=(select source_batch_id from fish_transfer_fixture))
+ +(select transport_loss_cost from public.fish_transfers where id=(select transfer_id from fish_transfer_result))
+ -(select before_cost from fish_transfer_fixture)
+ )<0.011,'source, destination and transport-loss costs reconcile to the pre-transfer balance');
 
 select * from finish();
 rollback;
