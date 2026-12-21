@@ -112,13 +112,27 @@ test('financial_reports.read grants its SQL-defined operational event reads',asy
  assert.ok(calls.some(call=>call.table===source&&call.column==='farm_id'&&call.value===farmId));
 });
 
-test('reports.read alone does not reveal financial feed purchase lots',async()=>{
+test('reports.read can inspect operational feed stock without seeing lot costs',async()=>{
  const manager={...member,role:'MANAGER',permissions:{'reports.read':true}};
  const {client,calls}=fakeSupabase({farm_memberships:[{data:manager,error:null}],farms:[{data:activeFarm,error:null}]});
  await withServer(operationsRoutes.createOperationsRouter({authenticate:auth(client)}),async base=>{
-  const response=await fetch(`${base}/feed-lots`);assert.equal(response.status,403);
+  const response=await fetch(`${base}/feed-lots`);assert.equal(response.status,200);
  });
- assert.equal(calls.some(call=>call.table==='feed_purchase_lots'),false);
+ const lotQuery=calls.find(call=>call.table==='feed_purchase_lots');assert.ok(lotQuery);
+ assert.equal(lotQuery.columns.includes('unit_cost'),false);assert.equal(lotQuery.columns.includes('package_price'),false);
+});
+
+test('daily feeding validates positive grams and uses the inventory-backed RPC',async()=>{
+ const manager={...member,role:'MANAGER',permissions:{'feeding.write':true}};
+ const {client,calls}=fakeSupabase({'farm_memberships':[{data:manager,error:null}],farms:[{data:activeFarm,error:null}],'rpc:record_daily_feeding':{data:'feed-event-id',error:null}});
+ await withServer(operationsRoutes.createOperationsRouter({authenticate:auth(client)}),async base=>{
+  const invalid=await fetch(`${base}/feeding/daily`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({pondId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',feedLotId:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',quantityGrams:0,fedAt:new Date().toISOString(),observation:'Normal'})});
+  assert.equal(invalid.status,400);
+  const valid=await fetch(`${base}/feeding/daily`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({pondId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',feedLotId:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',quantityGrams:250,fedAt:new Date().toISOString(),observation:'Low'})});
+  assert.equal(valid.status,201);
+ });
+ const write=calls.find(call=>call.method==='rpc'&&call.name==='record_daily_feeding');
+ assert.deepEqual(write.args,{p_pond_id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',p_feed_lot_id:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',p_quantity_grams:250,p_fed_at:write.args.p_fed_at,p_observation:'Low'});
 });
 
 test('deactivated membership cannot perform farm operations',async()=>{

@@ -1,0 +1,12 @@
+begin;
+select plan(8);
+select ok(exists(select 1 from information_schema.columns where table_schema='public' and table_name='production_batches' and column_name='batch_number'),'production batches store pond sequence numbers');
+select ok(exists(select 1 from pg_indexes where schemaname='public' and indexname='production_batches_pond_number_uidx'),'batch numbers are unique within each pond');
+select ok(exists(select 1 from pg_trigger where tgrelid='public.production_batches'::regclass and tgname='production_batches_explicit_close_guard'),'zero population does not silently close a batch');
+select ok(has_function_privilege('authenticated','public.close_production_batch(uuid,boolean)','execute'),'authenticated closure goes through the explicit confirmation RPC');
+select ok(not has_function_privilege('anon','public.close_production_batch(uuid,boolean)','execute'),'anonymous users cannot close batches');
+select ok(has_function_privilege('authenticated','public.get_farm_pond_lifecycle()','execute'),'farm members can request their pond lifecycle summary');
+select ok(has_function_privilege('authenticated','public.record_daily_feeding(uuid,uuid,numeric,timestamp with time zone,text)','execute'),'feeding writes use the inventory-backed RPC');
+select ok(not has_function_privilege('anon','public.record_daily_feeding(uuid,uuid,numeric,timestamp with time zone,text)','execute'),'anonymous users cannot record daily feeding');
+select * from finish();
+rollback;

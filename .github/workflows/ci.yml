@@ -1,7 +1,7 @@
 name: AquaCulture CI
 on:
   push:
-    branches: [main, "feat/**"]
+    branches: [main, "feat/**", "feature/**"]
   pull_request:
     branches: [main]
 jobs:
@@ -25,3 +25,19 @@ jobs:
       - run: npm test --prefix apps/web
       - run: npm run lint --prefix apps/web
       - run: npm run build --prefix apps/web
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Start isolated Supabase database
+        run: npx --yes supabase@3.7.0 start -x studio,edge-runtime,logflare,vector,imgproxy
+      - name: Install the documented local-only RLS bootstrap
+        run: npx --yes supabase@3.7.0 db query --file supabase/bootstrap/rls_auto_enable.sql
+      - name: Apply the complete migration history
+        run: npx --yes supabase@3.7.0 migration up
+      - name: Run the database contract tests
+        run: npx --yes supabase@3.7.0 test db
