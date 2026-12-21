@@ -27,6 +27,8 @@ Every route below requires `Authorization: Bearer <Supabase access token>`. List
 | GET, POST | `/api/v1/farm/operations/species` | List or create species |
 | PATCH, POST | `/api/v1/farm/operations/species/:id` and `/:id/deactivate` | Edit or deactivate species |
 | GET, POST | `/api/v1/farm/operations/stocking` | Stocking history and atomic stocking transaction |
+| GET | `/api/v1/farm/operations/transfer-batches` | Read active source cohorts without exposing financial fields |
+| GET, POST | `/api/v1/farm/operations/transfers` | Read transfer history and atomically transfer fish between ponds |
 | GET, POST | `/api/v1/farm/operations/feeding` | Feeding history and FIFO lot-valued feeding transaction |
 | POST | `/api/v1/farm/operations/feeding/manual` | Record explicitly uncosted feeding; affected batches become incomplete |
 | GET | `/api/v1/farm/operations/inventory` | Read legacy pooled inventory summary |
