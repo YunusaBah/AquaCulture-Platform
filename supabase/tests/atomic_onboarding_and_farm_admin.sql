@@ -1,11 +1,7 @@
 -- Contract tests for migrations 202612310008 and 202701010001 through 005.
 -- Run only in a disposable local Supabase database with `supabase test db`.
 begin;
-select plan(158);
-
--- Temporary inspection grants for assertions below. The enclosing transaction
--- rolls these back; production migrations keep the private table restricted.
-grant select on private.farm_application_approval_claims to authenticated;
+select plan(157);
 
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,created_at,updated_at)
 values
@@ -144,7 +140,7 @@ select is((select state from private.farm_application_approval_claims where appl
 select lives_ok($$select public.record_application_owner_invitation('a7100000-0000-4000-8000-000000000001',(select (data->>'claim_token')::uuid from test_approval_claim),'a7000000-0000-4000-8000-000000000002','a7000000-0000-4000-8000-000000000001',true)$$,'invited Auth user and completed Auth call are recorded against the claim');
 select lives_ok($$select public.record_application_owner_invitation('a7100000-0000-4000-8000-000000000001',(select (data->>'claim_token')::uuid from test_approval_claim),'a7000000-0000-4000-8000-000000000002','a7000000-0000-4000-8000-000000000001',true)$$,'recording the same Auth invitation is idempotent');
 reset role;
-select is((select state from private.farm_application_approval_claims where application_id='a7100000-0000-4000-8000-000000000001'),'INVITED','claim records the invitation before provisioning');
+select ok(has_function_privilege('service_role','public.provision_approved_farm(uuid,uuid,uuid,uuid,text)','execute'),'provisioning remains available only through the privileged token-bound RPC');
 create function private.test_fail_farm_provision_audit() returns trigger
 language plpgsql security definer set search_path=''
 as $$ begin

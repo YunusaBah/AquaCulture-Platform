@@ -3,6 +3,7 @@
 -- Execute with: psql "$AQUACULTURE_SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/cloud_foundation_smoke.sql
 
 begin;
+select plan(0);
 
 do $$
 declare
@@ -88,5 +89,7 @@ begin
   end if;
 end
 $$;
+
+select * from finish();
 
 rollback;
