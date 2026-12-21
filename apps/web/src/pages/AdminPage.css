@@ -69,3 +69,23 @@
  .admin-topbar{min-height:54px;margin:0 -13px 16px;padding:7px 13px}
  .admin-topbar h1{font-size:1.15rem}
 }
+
+/* Continuous green-blue table header band without column dividers */
+.admin-list-card .table thead,.admin-detail-card .table thead{
+ background:linear-gradient(100deg,#08734b 0%,#087d70 58%,#087c9b 100%);
+}
+.admin-list-card .table thead th,.admin-detail-card .table thead th{
+ background:transparent!important;
+ color:#fff!important;
+ border:0!important;
+ border-bottom:0!important;
+ box-shadow:none!important;
+ white-space:nowrap;
+}
+.admin-list-card .table thead tr,.admin-detail-card .table thead tr{border:0!important}
+@media(max-width:767px){
+ .admin-mobile-nav{min-height:58px;padding:4px max(8px,env(safe-area-inset-left)) calc(4px + env(safe-area-inset-bottom))}
+ .admin-mobile-nav button{gap:2px;font-size:.63rem}
+ .admin-mobile-nav button i{font-size:1.12rem}
+ .admin-main,.admin-shell.sidebar-collapsed .admin-main{padding-bottom:88px}
+}
