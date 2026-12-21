@@ -1,6 +1,6 @@
 -- Run with `supabase test db` against an isolated local database after migrations.
 begin;
-select plan(77);
+select plan(79);
 
 select ok((select relrowsecurity from pg_class where oid='public.production_batches'::regclass),'batches have RLS');
 select ok((select relrowsecurity from pg_class where oid='public.feed_purchase_lots'::regclass),'feed lots have RLS');
@@ -82,5 +82,7 @@ select ok(not has_function_privilege('anon','public.record_fish_transfer(uuid,uu
 select ok(not has_table_privilege('authenticated','public.fish_transfers','INSERT') and not has_table_privilege('authenticated','public.fish_transfers','UPDATE'),'fish transfer ledger cannot be edited directly');
 select ok(exists(select 1 from information_schema.columns where table_schema='public' and table_name='production_batches' and column_name='parent_batch_id') and exists(select 1 from information_schema.columns where table_schema='public' and table_name='production_batches' and column_name='origin_batch_id'),'transferred cohorts retain parent and origin lineage');
 
+select ok((select prosecdef and coalesce(array_to_string(proconfig,','),'') like '%search_path=%' from pg_proc where oid='public.get_farm_transfer_batches()'::regprocedure),'transfer cohort lookup is a fixed-search-path security definer');
+select ok(has_function_privilege('authenticated','public.get_farm_transfer_batches()','execute') and not has_function_privilege('anon','public.get_farm_transfer_batches()','execute'),'only authenticated callers can use the safe transfer cohort lookup');
 select * from finish();
 rollback;
