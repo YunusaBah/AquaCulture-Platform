@@ -37,6 +37,8 @@ jobs:
         run: npx --yes supabase@3.7.0 start -x studio,edge-runtime,logflare,vector,imgproxy
       - name: Install the documented local-only RLS bootstrap
         run: npx --yes supabase@3.7.0 db query --file supabase/bootstrap/rls_auto_enable.sql
+      - name: Verify the isolated RLS bootstrap
+        run: npx --yes supabase@3.7.0 db query --file supabase/bootstrap/verify_rls_auto_enable.sql
       - name: Apply the complete migration history
         run: npx --yes supabase@3.7.0 migration up
       - name: Run the database contract tests
