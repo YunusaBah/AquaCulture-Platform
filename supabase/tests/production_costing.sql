@@ -1,6 +1,6 @@
 -- Run with `supabase test db` against an isolated local database after migrations.
 begin;
-select plan(69);
+select plan(79);
 
 select ok((select relrowsecurity from pg_class where oid='public.production_batches'::regclass),'batches have RLS');
 select ok((select relrowsecurity from pg_class where oid='public.feed_purchase_lots'::regclass),'feed lots have RLS');
@@ -73,5 +73,16 @@ select ok(not has_table_privilege('anon','public.farm_stocking_events_financial'
 select ok((select reloptions @> array['security_invoker=true'] from pg_class where oid='public.farm_stocking_events_operational'::regclass),'farm_stocking_events_operational uses invoker security');
 select ok(not has_table_privilege('anon','public.farm_stocking_events_operational','SELECT'),'farm_stocking_events_operational is not readable by anonymous users');
 
+select ok((select relrowsecurity from pg_class where oid='public.fish_transfers'::regclass),'fish transfers have RLS');
+select ok(exists(select 1 from pg_constraint where conrelid='public.fish_transfers'::regclass and contype='c' and pg_get_constraintdef(oid) like '%quantity_sent%'),'fish transfer quantities are constrained');
+select ok(exists(select 1 from pg_constraint where conrelid='public.fish_transfers'::regclass and contype='c' and pg_get_constraintdef(oid) like '%source_pond_id%destination_pond_id%'),'fish transfer source and destination must differ');
+select ok((select prosecdef and coalesce(array_to_string(proconfig,','),'') like '%search_path=%' from pg_proc where oid='public.record_fish_transfer(uuid,uuid,uuid,integer,integer,timestamp with time zone,text,text)'::regprocedure),'fish transfer RPC is security definer with fixed search path');
+select ok(has_function_privilege('authenticated','public.record_fish_transfer(uuid,uuid,uuid,integer,integer,timestamp with time zone,text,text)','execute'),'authenticated users can record authorized fish transfers');
+select ok(not has_function_privilege('anon','public.record_fish_transfer(uuid,uuid,uuid,integer,integer,timestamp with time zone,text,text)','execute'),'anonymous users cannot record fish transfers');
+select ok(not has_table_privilege('authenticated','public.fish_transfers','INSERT') and not has_table_privilege('authenticated','public.fish_transfers','UPDATE'),'fish transfer ledger cannot be edited directly');
+select ok(exists(select 1 from information_schema.columns where table_schema='public' and table_name='production_batches' and column_name='parent_batch_id') and exists(select 1 from information_schema.columns where table_schema='public' and table_name='production_batches' and column_name='origin_batch_id'),'transferred cohorts retain parent and origin lineage');
+
+select ok((select prosecdef and coalesce(array_to_string(proconfig,','),'') like '%search_path=%' from pg_proc where oid='public.get_farm_transfer_batches()'::regprocedure),'transfer cohort lookup is a fixed-search-path security definer');
+select ok(has_function_privilege('authenticated','public.get_farm_transfer_batches()','execute') and not has_function_privilege('anon','public.get_farm_transfer_batches()','execute'),'only authenticated callers can use the safe transfer cohort lookup');
 select * from finish();
 rollback;

@@ -9,7 +9,7 @@ const userId='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 
 function fakeSupabase(results){
  const calls=[];
- return {calls,client:{from(table){
+ return {calls,client:{rpc(name,args){calls.push({method:'rpc',name,args});return Promise.resolve(results[`rpc:${name}`]||{data:null,error:null});},from(table){
   const result=(results[table]||[]).shift()||{data:null,error:null};
   const query={
    select(columns,options){calls.push({table,method:'select',columns,options});return this;},
@@ -112,13 +112,41 @@ test('financial_reports.read grants its SQL-defined operational event reads',asy
  assert.ok(calls.some(call=>call.table===source&&call.column==='farm_id'&&call.value===farmId));
 });
 
-test('reports.read alone does not reveal financial feed purchase lots',async()=>{
+test('reports.read can inspect operational feed stock without seeing lot costs',async()=>{
  const manager={...member,role:'MANAGER',permissions:{'reports.read':true}};
  const {client,calls}=fakeSupabase({farm_memberships:[{data:manager,error:null}],farms:[{data:activeFarm,error:null}]});
  await withServer(operationsRoutes.createOperationsRouter({authenticate:auth(client)}),async base=>{
-  const response=await fetch(`${base}/feed-lots`);assert.equal(response.status,403);
+  const response=await fetch(`${base}/feed-lots`);assert.equal(response.status,200);
  });
- assert.equal(calls.some(call=>call.table==='feed_purchase_lots'),false);
+ const lotQuery=calls.find(call=>call.table==='feed_purchase_lots');assert.ok(lotQuery);
+ assert.equal(lotQuery.columns.includes('unit_cost'),false);assert.equal(lotQuery.columns.includes('package_price'),false);
+});
+
+test('daily feeding validates positive grams and uses the inventory-backed RPC',async()=>{
+ const manager={...member,role:'MANAGER',permissions:{'feeding.write':true}};
+ const {client,calls}=fakeSupabase({'farm_memberships':[{data:manager,error:null}],farms:[{data:activeFarm,error:null}],'rpc:record_daily_feeding':{data:'feed-event-id',error:null}});
+ await withServer(operationsRoutes.createOperationsRouter({authenticate:auth(client)}),async base=>{
+  const invalid=await fetch(`${base}/feeding/daily`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({pondId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',feedLotId:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',quantityGrams:0,fedAt:new Date().toISOString(),observation:'Normal'})});
+  assert.equal(invalid.status,400);
+  const valid=await fetch(`${base}/feeding/daily`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({pondId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',feedLotId:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',quantityGrams:250,fedAt:new Date().toISOString(),observation:'Low'})});
+  assert.equal(valid.status,201);
+ });
+ const write=calls.find(call=>call.method==='rpc'&&call.name==='record_daily_feeding');
+ assert.deepEqual(write.args,{p_pond_id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',p_feed_lot_id:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',p_quantity_grams:250,p_fed_at:write.args.p_fed_at,p_observation:'Low'});
+});
+
+test('daily feeding edit exposes only product, grams, observation and date to the reconciliation RPC',async()=>{
+ const manager={...member,role:'MANAGER',permissions:{'feeding.write':true}};
+ const eventId='dddddddd-dddd-4ddd-8ddd-dddddddddddd',lotId='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+ const {client,calls}=fakeSupabase({'farm_memberships':[{data:manager,error:null}],farms:[{data:activeFarm,error:null}],'rpc:edit_daily_feeding':{data:eventId,error:null}});
+ await withServer(operationsRoutes.createOperationsRouter({authenticate:auth(client)}),async base=>{
+  const response=await fetch(`${base}/feeding/${eventId}`,{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({feedLotId:lotId,quantityGrams:250,fedAt:new Date().toISOString(),observation:'High'})});
+  assert.equal(response.status,200);
+  const protectedField=await fetch(`${base}/feeding/${eventId}`,{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({feedLotId:lotId,quantityGrams:250,fedAt:new Date().toISOString(),observation:'High',pondId:farmId})});
+  assert.equal(protectedField.status,400);
+ });
+ const edit=calls.find(call=>call.method==='rpc'&&call.name==='edit_daily_feeding');
+ assert.deepEqual(edit.args,{p_event_id:eventId,p_feed_lot_id:lotId,p_quantity_grams:250,p_fed_at:edit.args.p_fed_at,p_observation:'High'});
 });
 
 test('deactivated membership cannot perform farm operations',async()=>{
@@ -127,4 +155,63 @@ test('deactivated membership cannot perform farm operations',async()=>{
   const response=await fetch(`${base}/species`);assert.equal(response.status,403);
  });
  assert.equal(calls.some(call=>call.table==='fish_species'),false);
+});
+
+test('farm owner can record a validated cross-pond fish transfer through the atomic RPC',async()=>{
+ const {client,calls}=fakeSupabase({
+  farm_memberships:[{data:member,error:null}],farms:[{data:activeFarm,error:null}],
+  'rpc:record_fish_transfer':{data:'transfer-id',error:null},
+ });
+ await withServer(operationsRoutes.createOperationsRouter({authenticate:auth(client)}),async base=>{
+  const response=await fetch(`${base}/transfers`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+   sourcePondId:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',sourceBatchId:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+   destinationPondId:'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',quantitySent:20,transportLosses:2,
+   transferredAt:'2026-12-21T10:00:00.000Z',reason:'Pond maintenance',observations:'Move before cleaning'
+  })});
+  const body=await response.json();assert.equal(response.status,201);assert.equal(body.id,'transfer-id');
+ });
+ const rpc=calls.find(call=>call.method==='rpc'&&call.name==='record_fish_transfer');
+ assert.equal(rpc.args.p_quantity_sent,20);assert.equal(rpc.args.p_transport_losses,2);
+ assert.equal(rpc.args.p_source_batch_id,'dddddddd-dddd-4ddd-8ddd-dddddddddddd');
+});
+
+test('fish transfer rejects same source and destination pond before database mutation',async()=>{
+ const {client,calls}=fakeSupabase({farm_memberships:[{data:member,error:null}],farms:[{data:activeFarm,error:null}]});
+ await withServer(operationsRoutes.createOperationsRouter({authenticate:auth(client)}),async base=>{
+  const response=await fetch(`${base}/transfers`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+   sourcePondId:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',sourceBatchId:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+   destinationPondId:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',quantitySent:20,transportLosses:0,
+   transferredAt:'2026-12-21T10:00:00.000Z',reason:'Pond maintenance'
+  })});
+  assert.equal(response.status,400);
+ });
+ assert.equal(calls.some(call=>call.method==='rpc'),false);
+});
+
+test('transfer cohort picker uses the restricted operational RPC for stocking readers',async()=>{
+ const worker={...member,role:'WORKER',permissions:{'stocking.read':true,'stocking.write':true}};
+ const {client,calls}=fakeSupabase({
+  farm_memberships:[{data:worker,error:null}],farms:[{data:activeFarm,error:null}],
+  'rpc:get_farm_transfer_batches':{data:[{id:'batch-id',pond_id:'pond-id',live_quantity:12}],error:null},
+ });
+ await withServer(operationsRoutes.createOperationsRouter({authenticate:auth(client)}),async base=>{
+  const response=await fetch(`${base}/transfer-batches`);const body=await response.json();
+  assert.equal(response.status,200);assert.equal(body.batches[0].live_quantity,12);
+ });
+ assert.ok(calls.some(call=>call.method==='rpc'&&call.name==='get_farm_transfer_batches'));
+ assert.equal(calls.some(call=>call.table==='production_batches'),false);
+});
+
+test('worker without stocking.write cannot record a fish transfer',async()=>{
+ const worker={...member,role:'WORKER',permissions:{'stocking.read':true}};
+ const {client,calls}=fakeSupabase({farm_memberships:[{data:worker,error:null}],farms:[{data:activeFarm,error:null}]});
+ await withServer(operationsRoutes.createOperationsRouter({authenticate:auth(client)}),async base=>{
+  const response=await fetch(`${base}/transfers`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+   sourcePondId:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',sourceBatchId:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+   destinationPondId:'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',quantitySent:20,transportLosses:0,
+   transferredAt:'2026-12-21T10:00:00.000Z',reason:'Pond maintenance'
+  })});
+  assert.equal(response.status,403);
+ });
+ assert.equal(calls.some(call=>call.method==='rpc'),false);
 });

@@ -1,7 +1,7 @@
 name: AquaCulture CI
 on:
   push:
-    branches: [main, "feat/**"]
+    branches: [main, "feat/**", "feature/**"]
   pull_request:
     branches: [main]
 jobs:
@@ -25,3 +25,42 @@ jobs:
       - run: npm test --prefix apps/web
       - run: npm run lint --prefix apps/web
       - run: npm run build --prefix apps/web
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Start isolated Supabase database
+        run: npx --yes supabase@3.7.0 start -x studio,edge-runtime,logflare,vector,imgproxy
+      - name: Install the documented local-only RLS bootstrap
+        shell: bash
+        run: |
+          db_container="$(docker ps -q --filter name=supabase_db | head -n 1)"
+          test -n "$db_container"
+          docker cp supabase/bootstrap/rls_auto_enable.sql "$db_container:/tmp/rls_auto_enable.sql"
+          if ! docker exec "$db_container" psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -f /tmp/rls_auto_enable.sql >/tmp/rls-bootstrap.log 2>&1; then
+            cat /tmp/rls-bootstrap.log
+            message="$(tr '\n' ' ' </tmp/rls-bootstrap.log)"
+            echo "::error title=RLS bootstrap failed::$message"
+            exit 1
+          fi
+      - name: Verify the isolated RLS bootstrap
+        shell: bash
+        run: |
+          db_container="$(docker ps -q --filter name=supabase_db | head -n 1)"
+          docker cp supabase/bootstrap/verify_rls_auto_enable.sql "$db_container:/tmp/verify_rls_auto_enable.sql"
+          docker exec "$db_container" psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -f /tmp/verify_rls_auto_enable.sql
+      - name: Apply the complete migration history
+        run: npx --yes supabase@3.7.0 migration up
+      - name: Run the database contract tests
+        shell: bash
+        run: |
+          if ! npx --yes supabase@3.7.0 test db >/tmp/db-tests.log 2>&1; then
+            cat /tmp/db-tests.log
+            message="$(tr '\n' ' ' </tmp/db-tests.log)"
+            echo "::error title=Database contract tests failed::$message"
+            exit 1
+          fi

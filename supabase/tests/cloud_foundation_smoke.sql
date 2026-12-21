@@ -3,6 +3,7 @@
 -- Execute with: psql "$AQUACULTURE_SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/cloud_foundation_smoke.sql
 
 begin;
+select plan(1);
 
 do $$
 declare
@@ -52,12 +53,12 @@ begin
 
   select count(*) into migration_count
   from supabase_migrations.schema_migrations
-  where name in (
-    'platform_foundation_202612180001',
-    'payment_and_provisioning_202612180002',
-    'restrict_farm_owner_updates_202612180003',
-    'add_foreign_key_indexes_202612180004',
-    'lock_down_rls_auto_enable_rpc_202612180005'
+  where version in (
+    '202612180001',
+    '202612180002',
+    '202612180003',
+    '202612180004',
+    '202612180005'
   );
 
   if migration_count <> 5 then
@@ -88,5 +89,8 @@ begin
   end if;
 end
 $$;
+
+select pass('foundation schema, RLS and migration checks passed');
+select * from finish();
 
 rollback;

@@ -35,6 +35,7 @@ Migrations live in `supabase/migrations` and must be applied in numeric/timestam
 28. `202701010003_recoverable_owner_approval_claims.sql` — forward correction adding `INVITING` and `RELEASED` claim states, claim generations, private transition history, one-time invitation dispatch reservation, Auth user recording idempotency, explicit reasoned release, and safe completed replay. It preserves earlier migrations and does not delete farm applications, payment records, or Auth users.
 29. `202701010004_guard_invitation_release_and_provision_tokens.sql` — prevents releasing a potentially in-flight Auth operation, requires the current claim token and authenticated platform-admin actor for provisioning, and records whether Auth dispatch returned.
 30. `202701010005_harden_owner_approval_claim_recovery.sql` — blocks releasing all `INVITED` claims and reopening released claims whose history records an Auth user; validates current application status and verified payment before `CLAIMED → INVITING`.
+31. `202701010006_fish_transfer_cohort_tracking.sql` — adds atomic cross-pond fish transfers, transfer-created production cohorts, source/origin lineage, transport-loss population and cost allocation, and tenant-scoped transfer history.
 ## Applied environment (recorded prior verification)
 
 The prior repository audit records the dedicated AquaCulture project history through the first 23 migrations, ending at `202612310006_deny_client_access_application_intake.sql`. A read-only hosted investigation supplied for the current review reports the same history and a legacy three-argument `provision_approved_farm` RPC; it was not independently queried here. Migrations 24–30 are local forward migrations and have not been applied by this work.
@@ -54,3 +55,9 @@ Never apply these migrations to SmartCampus or the legacy AquaCulture project. K
 The operations migration is new and sequential; the five existing foundation migrations remain unchanged. Validate it against a disposable local Supabase database before any shared environment. It creates security-definer functions with an empty `search_path`, fully qualified objects, authenticated-only execute grants, and row locks for fish population and feed inventory transactions. The API uses the signed-in user's Supabase client so tenant RLS is exercised; it does not take `farm_id` from request data.
 
 The local chain contains 30 migrations. The 23-migration foundation ends at `202612310006_deny_client_access_application_intake.sql`; the seven forward changes 24–30 include the legacy RPC collision correction, the staff invitation revocation guard, and five onboarding migrations. They have not been applied to hosted Supabase. Database-side contract tests are present but have not been executed. See [the application workflow release plan](deployment/application-workflow-release-plan.md), `docs/production-costing.md`, and `docs/testing.md`.
+
+
+202701020001_pond_batch_lifecycle.sql adds pond-scoped sequential batch numbers, an explicit zero-population close RPC, a farm-scoped pond lifecycle summary, and inventory-backed daily feeding. Run the full migration history and pgTAP suite in the CI disposable Supabase environment before applying it to a shared database. The local Docker engine is not required for ordinary API and web tests.
+
+
+202701020002_audited_feeding_edits.sql adds atomic correction of FIFO daily feeding and an immutable before/after inventory and cohort allocation audit trail. It rejects edits that require replaying later accounting activity.
