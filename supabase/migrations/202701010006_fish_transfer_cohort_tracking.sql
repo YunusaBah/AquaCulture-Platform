@@ -52,6 +52,9 @@ create table public.fish_transfers (
 create index fish_transfers_farm_date_idx on public.fish_transfers(farm_id,transferred_at desc);
 create index fish_transfers_source_batch_idx on public.fish_transfers(source_batch_id,transferred_at desc);
 create index fish_transfers_destination_batch_idx on public.fish_transfers(destination_batch_id);
+create index fish_transfers_species_idx on public.fish_transfers(farm_id,species_id,transferred_at desc);
+create index production_batches_parent_batch_idx on public.production_batches(parent_batch_id) where parent_batch_id is not null;
+create index production_batches_origin_batch_idx on public.production_batches(origin_batch_id) where origin_batch_id is not null;
 
 alter table public.fish_transfers enable row level security;
 create policy fish_transfers_read on public.fish_transfers for select to authenticated
