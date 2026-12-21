@@ -130,3 +130,9 @@
  .farm-mobile-brand{max-width:52%}
  .farm-page-heading h1{font-size:1.3rem}
 }
+
+@media(max-width:767px){
+ .farm-main .farm-card-title p{display:none}
+ .farm-main .farm-welcome p{display:none}
+ .farm-main .eyebrow{font-size:.64rem}
+}
