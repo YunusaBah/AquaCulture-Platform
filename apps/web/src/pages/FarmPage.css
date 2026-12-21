@@ -73,3 +73,8 @@
 .farm-operation-modal .table-responsive{margin-top:16px}
 .farm-operation-modal .form-control,.farm-operation-modal .form-select{min-height:44px}
 .farm-operation-modal form .btn{margin-top:14px}
+
+
+.farm-permission-editor{max-height:280px;min-width:240px;overflow:auto;padding:10px;border:1px solid #e2ebe3;border-radius:10px;background:#f8fbf8}
+.farm-permission-editor .form-check{margin:0}
+.farm-data-table details>summary{color:#26754f;cursor:pointer;font-weight:700;font-size:.78rem}
