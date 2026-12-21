@@ -49,3 +49,23 @@
 .admin-detail-table th[scope=row]{width:130px;color:#718477;font-weight:650}
 .admin-detail-table td{overflow-wrap:anywhere;vertical-align:middle}
 .admin-detail-body .table-responsive{margin:12px 0}
+
+/* AquaCulture green + blue administration theme */
+.admin-sidebar{background:linear-gradient(165deg,#075b3e 0%,#08745a 58%,#075b72 100%)}
+.admin-nav-link.active{background:linear-gradient(100deg,#ffffff2b,#25a9b81f);box-shadow:inset 3px 0 #62d6df}
+.admin-topbar{position:sticky;top:0;z-index:35;min-height:58px;margin:-10px -36px 20px;padding:8px 36px;background:linear-gradient(105deg,#08734b 0%,#087d70 58%,#087c9b 100%);box-shadow:0 5px 18px #073d3020;color:#fff}
+.admin-topbar .eyebrow,.admin-topbar h1,.admin-topbar p{color:#fff!important}.admin-topbar .eyebrow{opacity:.82}
+.admin-topbar h1{font-size:1.35rem;margin:0 0 2px}.admin-topbar p{display:none}
+.admin-topbar .btn{border-color:#ffffff70;color:#fff;background:#ffffff17}.admin-topbar .btn:hover{background:#ffffff2c}
+.admin-sidebar-toggle{border-color:#ffffff55;background:#ffffff17;color:#fff}
+.admin-list-card .table thead th,.admin-detail-card .table thead th{background:linear-gradient(100deg,#08734b,#087e88);color:#fff;border-color:#08734b}
+.admin-list-card .table tbody tr:hover>*,.admin-detail-card .table tbody tr:hover>*{background:#eff8f3}
+.admin-mobile-nav{background:linear-gradient(105deg,#086b47 0%,#087a67 58%,#087a95 100%);border-top:1px solid #ffffff25;box-shadow:0 -8px 28px #073d3028}
+.admin-mobile-nav button{color:#d7f3e7}.admin-mobile-nav button i{color:#c3f2df;font-size:1.35rem}
+.admin-mobile-nav button.active{background:#ffffff20;color:#fff;box-shadow:inset 0 2px #8fe4ee,inset 0 0 0 1px #ffffff20}
+.admin-mobile-nav button.active i{color:#a5f1f0}
+@media(max-width:767px){
+ .admin-main,.admin-shell.sidebar-collapsed .admin-main{padding-top:0}
+ .admin-topbar{min-height:54px;margin:0 -13px 16px;padding:7px 13px}
+ .admin-topbar h1{font-size:1.15rem}
+}
