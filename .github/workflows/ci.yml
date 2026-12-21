@@ -41,7 +41,12 @@ jobs:
           db_container="$(docker ps -q --filter name=supabase_db | head -n 1)"
           test -n "$db_container"
           docker cp supabase/bootstrap/rls_auto_enable.sql "$db_container:/tmp/rls_auto_enable.sql"
-          docker exec "$db_container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f /tmp/rls_auto_enable.sql
+          if ! docker exec "$db_container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f /tmp/rls_auto_enable.sql >/tmp/rls-bootstrap.log 2>&1; then
+            cat /tmp/rls-bootstrap.log
+            message="$(tr '\n' ' ' </tmp/rls-bootstrap.log)"
+            echo "::error title=RLS bootstrap failed::$message"
+            exit 1
+          fi
       - name: Verify the isolated RLS bootstrap
         shell: bash
         run: |
