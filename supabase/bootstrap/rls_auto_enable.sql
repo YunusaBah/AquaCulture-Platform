@@ -7,8 +7,11 @@ BEGIN;
 
 DO $guard$
 BEGIN
-  IF current_user <> 'postgres' THEN
-    RAISE EXCEPTION 'Run this local bootstrap as postgres; current role is %', current_user;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_roles
+    WHERE rolname = current_user AND rolsuper
+  ) THEN
+    RAISE EXCEPTION 'Run this local bootstrap as a PostgreSQL superuser; current role is %', current_user;
   END IF;
 END;
 $guard$;
