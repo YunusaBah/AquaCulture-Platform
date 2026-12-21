@@ -165,3 +165,33 @@
  .farm-page-heading{padding:14px 0 12px}.farm-page-heading h1{font-size:1.28rem}
  .farm-mobile-nav{min-height:74px}.farm-mobile-nav-item{min-height:55px}
 }
+
+/* Final polish: continuous table-header bands, compact mobile navigation and a guaranteed species glyph. */
+.farm-main .table thead,
+.farm-main .table thead tr {
+ background:linear-gradient(100deg,#08734b 0%,#087e88 100%);
+}
+.farm-data-table thead th,
+.farm-main .table thead th {
+ background:transparent !important;
+ border-left:0 !important;
+ border-right:0 !important;
+ border-top:0 !important;
+ border-bottom:0 !important;
+ box-shadow:none !important;
+ color:#fff !important;
+ white-space:nowrap;
+}
+.farm-data-table thead th+th,
+.farm-main .table thead th+th { border-inline:0 !important; }
+.farm-species-icon { display:inline-block; width:1.2em; height:1.2em; flex:0 0 1.2em; vertical-align:-.2em; }
+.farm-shortcut .farm-species-icon { width:1.35rem; height:1.35rem; }
+@media(max-width:767px) {
+ .farm-mobile-nav {
+  min-height:56px;
+  padding-top:3px;
+  padding-bottom:calc(3px + env(safe-area-inset-bottom));
+ }
+ .farm-mobile-nav-item { min-height:44px; gap:2px; font-size:.68rem; }
+ .farm-mobile-nav-item i { font-size:1.18rem; line-height:1.1; }
+}
