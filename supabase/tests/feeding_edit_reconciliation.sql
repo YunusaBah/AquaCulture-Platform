@@ -16,6 +16,9 @@ values('cc300000-0000-4000-8000-000000000002','bb300000-0000-4000-8000-000000000
 insert into public.ponds(id,farm_id,name) values('dd300000-0000-4000-8000-000000000001','bb300000-0000-4000-8000-000000000001','Feed Edit Pond');
 insert into public.fish_species(id,farm_id,common_name) values('ee300000-0000-4000-8000-000000000001','bb300000-0000-4000-8000-000000000001','Feed Edit Fish');
 
+-- The fixture inspects immutable event fields directly after confirming the
+-- RPC behavior. This grant is rolled back with the test transaction.
+grant select on public.feeding_events to authenticated;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','aa300000-0000-4000-8000-000000000001',true);
 select public.record_stocking('dd300000-0000-4000-8000-000000000001','ee300000-0000-4000-8000-000000000001',100,now()-interval '1 day',null,'test',0);

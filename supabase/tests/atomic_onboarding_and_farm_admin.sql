@@ -122,6 +122,9 @@ select ok(not exists(select 1 from public.audit_logs where entity_id='a7100000-0
 reset role;
 drop trigger test_fail_workflow_audit on public.audit_logs;
 drop function private.test_fail_workflow_audit_insert();
+-- Later assertions inspect internal state after the earlier ACL contract has
+-- been verified. This temporary grant is rolled back with the whole test.
+grant select on private.farm_application_approval_claims to service_role;
 set local role service_role;
 
 create temporary table test_approval_claim(data jsonb);
