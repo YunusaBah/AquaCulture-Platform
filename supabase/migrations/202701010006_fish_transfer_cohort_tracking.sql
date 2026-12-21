@@ -21,6 +21,12 @@ alter table public.production_population_allocations
   add constraint production_population_allocations_allocation_method_check
   check (allocation_method in ('STOCKING_SOURCE','OLDEST_LIVE_COHORT','UNRESOLVED_ADJUSTMENT','TRANSFER_SOURCE','TRANSFER_DESTINATION'));
 
+alter table public.production_cost_ledger
+  drop constraint if exists production_cost_ledger_entry_type_check;
+alter table public.production_cost_ledger
+  add constraint production_cost_ledger_entry_type_check
+  check (entry_type in ('FINGERLING','FEED','DIRECT_EXPENSE','MORTALITY_LOSS','HARVEST_COST','ADJUSTMENT','TRANSFER_IN','TRANSFER_OUT'));
+
 create table public.fish_transfers (
  id uuid primary key default gen_random_uuid(),
  farm_id uuid not null references public.farms(id) on delete cascade,
@@ -104,6 +110,35 @@ begin
 end $;
 revoke all on function public.get_farm_transfer_batches() from public,anon;
 grant execute on function public.get_farm_transfer_batches() to authenticated;
+
+-- Reconciliation treats transfers as cost movement between cohorts, not new farm expenditure.
+create or replace view public.production_batch_cost_summary with (security_invoker=true) as
+ select b.id batch_id,b.farm_id,b.pond_id,b.species_id,b.stocking_event_id,b.initial_quantity,b.live_quantity,
+ coalesce(sum(l.amount) filter(where l.entry_type in ('FINGERLING','FEED','DIRECT_EXPENSE','ADJUSTMENT','TRANSFER_IN')),0) total_cost_added,
+ coalesce(sum(l.amount) filter(where l.entry_type='MORTALITY_LOSS'),0) mortality_loss,
+ coalesce(sum(l.amount) filter(where l.entry_type='HARVEST_COST'),0) harvested_cost,
+ b.remaining_cost,case when b.cost_complete and b.live_quantity>0 then b.remaining_cost/b.live_quantity end average_cost_per_live_fish,b.is_closed,
+ b.cost_complete,b.feed_quantity_kg,b.feed_quantity_litre,b.mortality_quantity,b.harvested_quantity,
+ coalesce(sum(l.amount) filter(where l.entry_type='FEED'),0) feed_cost,
+ coalesce(sum(l.amount) filter(where l.entry_type='DIRECT_EXPENSE'),0) direct_expenses,
+ coalesce(sum(l.amount) filter(where l.entry_type='TRANSFER_OUT'),0) transfer_out_cost
+ from public.production_batches b left join public.production_cost_ledger l on l.batch_id=b.id group by b.id;
+grant select on public.production_batch_cost_summary to authenticated;
+
+create or replace view public.production_batch_reconciliation with (security_invoker=true) as
+select b.id batch_id,b.farm_id,b.pond_id,b.stocking_event_id,b.live_quantity,b.cost_complete,b.remaining_cost,
+ coalesce(sum(l.amount) filter(where l.entry_type in ('FINGERLING','FEED','DIRECT_EXPENSE','ADJUSTMENT','TRANSFER_IN')),0) cost_added,
+ coalesce(sum(l.amount) filter(where l.entry_type='MORTALITY_LOSS'),0) mortality_loss,
+ coalesce(sum(l.amount) filter(where l.entry_type='HARVEST_COST'),0) harvested_cost,
+ coalesce(sum(l.amount) filter(where l.entry_type in ('FINGERLING','FEED','DIRECT_EXPENSE','ADJUSTMENT','TRANSFER_IN')),0)
+  -coalesce(sum(l.amount) filter(where l.entry_type in ('MORTALITY_LOSS','HARVEST_COST','TRANSFER_OUT')),0) expected_remaining_cost,
+ case when b.cost_complete then b.remaining_cost-(
+  coalesce(sum(l.amount) filter(where l.entry_type in ('FINGERLING','FEED','DIRECT_EXPENSE','ADJUSTMENT','TRANSFER_IN')),0)
+  -coalesce(sum(l.amount) filter(where l.entry_type in ('MORTALITY_LOSS','HARVEST_COST','TRANSFER_OUT')),0)) else null end cost_variance,
+ coalesce(sum(l.amount) filter(where l.entry_type='TRANSFER_OUT'),0) transfer_out_cost,
+ coalesce(sum(l.amount) filter(where l.entry_type='TRANSFER_IN'),0) transfer_in_cost
+from public.production_batches b left join public.production_cost_ledger l on l.batch_id=b.id group by b.id;
+grant select on public.production_batch_reconciliation to authenticated;
 
 create or replace function public.record_fish_transfer(
  p_source_pond_id uuid,
@@ -189,9 +224,13 @@ begin
  values(fid,p_destination_pond_id,source_batch.species_id,'TRANSFER_IN',received,transfer_id,
   'Transferred from pond '||p_source_pond_id::text,auth.uid()) returning id into in_movement;
 
- insert into public.production_cost_ledger(farm_id,batch_id,entry_type,amount,quantity,source_type,source_id,description,actor_user_id)
- values(fid,dest_batch_id,'ADJUSTMENT',transferred_cost,received,'fish_transfers',transfer_id,
-  'Carried-forward production cost from source cohort',auth.uid())
+ insert into public.production_cost_ledger(farm_id,batch_id,entry_type,amount,quantity,source_type,source_id,description,actor_user_id,occurred_at)
+ values(fid,dest_batch_id,'TRANSFER_IN',transferred_cost,received,'fish_transfers',transfer_id,
+  'Carried-forward production cost from source cohort',auth.uid(),p_transferred_at)
+ on conflict(batch_id,entry_type,source_type,source_id) do nothing;
+ insert into public.production_cost_ledger(farm_id,batch_id,entry_type,amount,quantity,source_type,source_id,description,actor_user_id,occurred_at)
+ values(fid,p_source_batch_id,'TRANSFER_OUT',transferred_cost,received,'fish_transfers',transfer_id,
+  'Production cost carried to destination cohort',auth.uid(),p_transferred_at)
  on conflict(batch_id,entry_type,source_type,source_id) do nothing;
  if loss_cost>0 then
   insert into public.production_cost_ledger(farm_id,batch_id,entry_type,amount,quantity,source_type,source_id,description,actor_user_id)
