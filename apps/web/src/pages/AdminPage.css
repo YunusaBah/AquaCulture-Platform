@@ -69,3 +69,31 @@
  .admin-topbar{min-height:54px;margin:0 -13px 16px;padding:7px 13px}
  .admin-topbar h1{font-size:1.15rem}
 }
+
+/* Continuous, unsegmented table-header bands and a slimmer mobile navigation bar. */
+.admin-list-card .table thead,
+.admin-detail-card .table thead {
+ background:linear-gradient(100deg,#08734b 0%,#087e88 100%);
+}
+.admin-list-card .table thead th,
+.admin-detail-card .table thead th {
+ background:transparent !important;
+ border-left:0 !important;
+ border-right:0 !important;
+ border-top:0 !important;
+ border-bottom:0 !important;
+ box-shadow:none !important;
+ color:#fff !important;
+ white-space:nowrap;
+}
+.admin-list-card .table thead th+th,
+.admin-detail-card .table thead th+th { border-inline:0 !important; }
+@media(max-width:767px) {
+ .admin-mobile-nav {
+  min-height:54px;
+  padding-top:3px;
+  padding-bottom:calc(3px + env(safe-area-inset-bottom));
+ }
+ .admin-mobile-nav button { min-height:44px; gap:2px; font-size:.65rem; }
+ .admin-mobile-nav button i { font-size:1.15rem; }
+}
