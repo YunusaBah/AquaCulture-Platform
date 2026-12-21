@@ -43,7 +43,7 @@ BEGIN
 
   IF NOT function_row.prosecdef
      OR function_row.proconfig IS DISTINCT FROM ARRAY['search_path=pg_catalog']::text[]
-     OR function_row.owner_name <> 'postgres'
+     OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname=function_row.owner_name AND rolsuper)
      OR function_row.language_name <> 'plpgsql'
      OR function_row.return_type <> 'event_trigger' THEN
     RAISE EXCEPTION 'rls_auto_enable security attributes differ from expected definition';

@@ -62,7 +62,9 @@ BEGIN
 END;
 $function$;
 
-ALTER FUNCTION public.rls_auto_enable() OWNER TO postgres;
+-- Keep the function owned by the current local superuser. Supabase local's
+-- postgres role is not necessarily a superuser, and event triggers require
+-- their function owner to be one.
 REVOKE ALL ON FUNCTION public.rls_auto_enable() FROM PUBLIC;
 
 -- Supabase local includes these roles. Conditional grants also let the same
