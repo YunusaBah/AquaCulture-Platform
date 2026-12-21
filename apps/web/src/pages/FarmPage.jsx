@@ -16,6 +16,7 @@ const farmNavigation = [
   { id: 'farm-settings', label: 'Farm settings', icon: 'bi-sliders', group: 'FARM SETUP', ownerOnly: true },
   { id: 'species', label: 'Fish species', icon: 'bi-fish', group: 'PRODUCTION', permission: 'species.read' },
   { id: 'stocking', label: 'Stocking', icon: 'bi-box-arrow-in-down', group: 'PRODUCTION', permission: 'stocking.read' },
+  { id: 'transfers', label: 'Transfer fish', icon: 'bi-arrow-left-right', group: 'PRODUCTION', permission: 'stocking.read' },
   { id: 'feeding', label: 'Feeding & inventory', icon: 'bi-basket2', group: 'PRODUCTION', permission: 'feeding.read' },
   { id: 'water-quality', label: 'Water quality', icon: 'bi-droplet-half', group: 'WATER MANAGEMENT', permission: 'water_quality.read' },
   { id: 'water-management', label: 'Water changes', icon: 'bi-arrow-repeat', group: 'WATER MANAGEMENT', permission: 'water_quality.read' },
