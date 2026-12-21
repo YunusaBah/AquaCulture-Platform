@@ -1,7 +1,7 @@
 -- Contract tests for migrations 202612310008 and 202701010001 through 005.
 -- Run only in a disposable local Supabase database with `supabase test db`.
 begin;
-select plan(156);
+select plan(157);
 
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,created_at,updated_at)
 values
