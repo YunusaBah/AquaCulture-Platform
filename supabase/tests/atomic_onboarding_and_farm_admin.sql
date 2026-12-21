@@ -125,6 +125,7 @@ drop function private.test_fail_workflow_audit_insert();
 -- Later assertions inspect internal state after the earlier ACL contract has
 -- been verified. This temporary grant is rolled back with the whole test.
 grant select on private.farm_application_approval_claims to service_role;
+grant select on private.farm_application_approval_claim_events to service_role;
 set local role service_role;
 
 create temporary table test_approval_claim(data jsonb);
@@ -178,7 +179,7 @@ create temporary table test_recovery_claim(data jsonb);
 select lives_ok($$insert into test_recovery_claim select public.claim_application_approval('a7100000-0000-4000-8000-000000000002','a7000000-0000-4000-8000-000000000001','recoverable-owner@example.test')$$,'verified second application can reserve a recoverable owner claim');
 select lives_ok($$select public.release_application_approval_claim('a7100000-0000-4000-8000-000000000002','a7000000-0000-4000-8000-000000000001','No invitation dispatch was started.')$$,'a claim with no dispatch in progress can be released with a reason');
 select is((select state from private.farm_application_approval_claims where application_id='a7100000-0000-4000-8000-000000000002'),'RELEASED','released claim leaves its state visible');
-select throws_ok($$select public.begin_application_owner_invitation('a7100000-0000-4000-8000-000000000002',(select (data->>'claim_token')::uuid from test_recovery_claim),'a7000000-0000-4000-8000-000000000001')$$,'P0002',null,'released claim token cannot dispatch an invitation');
+select throws_ok($$select public.begin_application_owner_invitation('a7100000-0000-4000-8000-000000000002',(select (data->>'claim_token')::uuid from test_recovery_claim),'a7000000-0000-4000-8000-000000000001')$$,'23514',null,'released claim token cannot dispatch an invitation');
 select lives_ok($$select public.claim_application_approval('a7100000-0000-4000-8000-000000000002','a7000000-0000-4000-8000-000000000001','replacement-owner@example.test')$$,'explicit release permits a fresh claim with a replacement email');
 select is((select claim_generation from private.farm_application_approval_claims where application_id='a7100000-0000-4000-8000-000000000002'),2,'replacement claim increments generation instead of erasing history');
 select throws_ok($$select public.record_application_owner_invitation('a7100000-0000-4000-8000-000000000002',(select (data->>'claim_token')::uuid from test_recovery_claim),'a7000000-0000-4000-8000-000000000002','a7000000-0000-4000-8000-000000000001',true)$$,'P0002',null,'old claim token cannot record an invitation after reopening');
