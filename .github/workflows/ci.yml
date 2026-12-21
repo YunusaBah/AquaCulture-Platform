@@ -56,4 +56,11 @@ jobs:
       - name: Apply the complete migration history
         run: npx --yes supabase@3.7.0 migration up
       - name: Run the database contract tests
-        run: npx --yes supabase@3.7.0 test db
+        shell: bash
+        run: |
+          if ! npx --yes supabase@3.7.0 test db >/tmp/db-tests.log 2>&1; then
+            cat /tmp/db-tests.log
+            message="$(tr '\n' ' ' </tmp/db-tests.log)"
+            echo "::error title=Database contract tests failed::$message"
+            exit 1
+          fi
