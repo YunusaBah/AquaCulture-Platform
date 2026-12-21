@@ -100,7 +100,7 @@ end $$;
 create or replace function public.get_farm_transfer_batches()
 returns table(id uuid,pond_id uuid,species_id uuid,live_quantity integer,stocked_at timestamptz)
 language plpgsql stable security definer set search_path='' as $
-declare fid uuid;
+ declare fid uuid;
 begin
  select m.farm_id into fid from public.farm_memberships m join public.farms f on f.id=m.farm_id
  where m.user_id=auth.uid() and m.is_active and f.status='ACTIVE';
