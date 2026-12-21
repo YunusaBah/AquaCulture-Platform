@@ -1,13 +1,18 @@
 -- A disposable farm fixture verifies edits restore and re-consume exact
 -- product lots while preserving the event and batch association.
 begin;
-select plan(11);
+select plan(13);
 
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,created_at,updated_at)
 values('aa300000-0000-4000-8000-000000000001','authenticated','authenticated','feed-edit@example.test','',now(),now(),now());
+insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,created_at,updated_at)
+values('aa300000-0000-4000-8000-000000000002','authenticated','authenticated','other-farm@example.test','',now(),now(),now());
 insert into public.farms(id,name,slug,location) values('bb300000-0000-4000-8000-000000000001','Feed Edit Farm','feed-edit-farm','Test');
+insert into public.farms(id,name,slug,location) values('bb300000-0000-4000-8000-000000000002','Other Farm','other-farm','Test');
 insert into public.farm_memberships(id,farm_id,user_id,role,is_active,permissions)
 values('cc300000-0000-4000-8000-000000000001','bb300000-0000-4000-8000-000000000001','aa300000-0000-4000-8000-000000000001','OWNER',true,'{}');
+insert into public.farm_memberships(id,farm_id,user_id,role,is_active,permissions)
+values('cc300000-0000-4000-8000-000000000002','bb300000-0000-4000-8000-000000000002','aa300000-0000-4000-8000-000000000002','OWNER',true,'{}');
 insert into public.ponds(id,farm_id,name) values('dd300000-0000-4000-8000-000000000001','bb300000-0000-4000-8000-000000000001','Feed Edit Pond');
 insert into public.fish_species(id,farm_id,common_name) values('ee300000-0000-4000-8000-000000000001','bb300000-0000-4000-8000-000000000001','Feed Edit Fish');
 
@@ -31,11 +36,14 @@ select is(public.edit_daily_feeding((select event_id from edit_fixture),(select 
 select is((select quantity_remaining from public.feed_purchase_lots where lot_number='EDIT-A'),1::numeric,'edit restores the prior lot allocation');
 select is((select quantity_remaining from public.feed_purchase_lots where lot_number='EDIT-B'),0.8::numeric,'edit consumes the corrected exact product FIFO');
 select is((select quantity from public.feeding_events where id=(select event_id from edit_fixture)),200::numeric,'edit stores corrected gram quantity');
+select is((select batch_id from public.feed_cost_allocations where feeding_event_id=(select event_id from edit_fixture)),(select batch_id from edit_fixture),'edit keeps the original batch association');
 select is((select observations from public.feeding_events where id=(select event_id from edit_fixture)),'High','edit stores corrected observation');
 select is((select sum(amount) from public.feed_cost_allocations where feeding_event_id=(select event_id from edit_fixture)),4::numeric,'batch feed cost is reconciled to the replacement product');
 select is((select count(*)::integer from public.feeding_event_edits where feeding_event_id=(select event_id from edit_fixture) and edited_by=auth.uid()),1,'edit writes an attributable immutable revision');
 select throws_ok($$select public.edit_daily_feeding((select event_id from edit_fixture),(select lot_b from edit_fixture),5000,now(),'Low')$$,'23514',null,'insufficient stock rejects an edit without a partial reversal');
 select is((select quantity_remaining from public.feed_purchase_lots where lot_number='EDIT-B'),0.8::numeric,'failed edit leaves inventory unchanged');
+select set_config('request.jwt.claim.sub','aa300000-0000-4000-8000-000000000002',true);
+select throws_ok($$select public.edit_daily_feeding((select event_id from edit_fixture),(select lot_b from edit_fixture),300,now(),'Low')$$,'P0002',null,'another farm cannot edit this feeding event');
 
 select * from finish();
 rollback;
