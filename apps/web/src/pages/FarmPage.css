@@ -165,3 +165,36 @@
  .farm-page-heading{padding:14px 0 12px}.farm-page-heading h1{font-size:1.28rem}
  .farm-mobile-nav{min-height:74px}.farm-mobile-nav-item{min-height:55px}
 }
+
+/* Refined farm navigation, continuous table headers and dashboard filters */
+@media(max-width:767px){
+ .farm-mobile-nav{min-height:58px;padding:4px max(8px,env(safe-area-inset-left)) calc(4px + env(safe-area-inset-bottom))}
+ .farm-mobile-nav-item{min-height:44px;gap:2px;font-size:.65rem}
+ .farm-mobile-nav-item i{font-size:1.12rem;line-height:1}
+ .farm-main,.farm-shell.sidebar-collapsed .farm-main{padding-bottom:88px}
+}
+.farm-main .table thead{
+ background:linear-gradient(100deg,#08734b 0%,#087d70 58%,#087c9b 100%);
+}
+.farm-main .table thead th{
+ background:transparent!important;
+ color:#fff!important;
+ border:0!important;
+ border-bottom:0!important;
+ box-shadow:none!important;
+ white-space:nowrap;
+}
+.farm-main .table thead tr{border:0!important}
+.farm-dashboard-filters{
+ display:grid;
+ grid-template-columns:repeat(4,minmax(0,1fr));
+ align-items:end;
+ gap:12px;
+ margin:0;
+}
+.farm-dashboard-filter-field{min-width:0}
+.farm-dashboard-filter-field .form-label{display:block;margin-bottom:6px;font-size:.78rem;font-weight:700;color:#365d44}
+.farm-dashboard-filter-field .form-control,.farm-dashboard-filter-field .form-select{width:100%;min-width:0}
+.farm-dashboard-filter-field .btn{min-height:43px}
+@media(max-width:991px){.farm-dashboard-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:575px){.farm-dashboard-filters{grid-template-columns:minmax(0,1fr)}}
