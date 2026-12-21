@@ -9,7 +9,7 @@ const userId='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 
 function fakeSupabase(results){
  const calls=[];
- return {calls,client:{from(table){
+ return {calls,client:{rpc(name,args){calls.push({method:'rpc',name,args});return Promise.resolve(results[`rpc:${name}`]||{data:null,error:null});},from(table){
   const result=(results[table]||[]).shift()||{data:null,error:null};
   const query={
    select(columns,options){calls.push({table,method:'select',columns,options});return this;},
@@ -127,4 +127,63 @@ test('deactivated membership cannot perform farm operations',async()=>{
   const response=await fetch(`${base}/species`);assert.equal(response.status,403);
  });
  assert.equal(calls.some(call=>call.table==='fish_species'),false);
+});
+
+test('farm owner can record a validated cross-pond fish transfer through the atomic RPC',async()=>{
+ const {client,calls}=fakeSupabase({
+  farm_memberships:[{data:member,error:null}],farms:[{data:activeFarm,error:null}],
+  'rpc:record_fish_transfer':{data:'transfer-id',error:null},
+ });
+ await withServer(operationsRoutes.createOperationsRouter({authenticate:auth(client)}),async base=>{
+  const response=await fetch(`${base}/transfers`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+   sourcePondId:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',sourceBatchId:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+   destinationPondId:'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',quantitySent:20,transportLosses:2,
+   transferredAt:'2026-12-21T10:00:00.000Z',reason:'Pond maintenance',observations:'Move before cleaning'
+  })});
+  const body=await response.json();assert.equal(response.status,201);assert.equal(body.id,'transfer-id');
+ });
+ const rpc=calls.find(call=>call.method==='rpc'&&call.name==='record_fish_transfer');
+ assert.equal(rpc.args.p_quantity_sent,20);assert.equal(rpc.args.p_transport_losses,2);
+ assert.equal(rpc.args.p_source_batch_id,'dddddddd-dddd-4ddd-8ddd-dddddddddddd');
+});
+
+test('fish transfer rejects same source and destination pond before database mutation',async()=>{
+ const {client,calls}=fakeSupabase({farm_memberships:[{data:member,error:null}],farms:[{data:activeFarm,error:null}]});
+ await withServer(operationsRoutes.createOperationsRouter({authenticate:auth(client)}),async base=>{
+  const response=await fetch(`${base}/transfers`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+   sourcePondId:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',sourceBatchId:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+   destinationPondId:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',quantitySent:20,transportLosses:0,
+   transferredAt:'2026-12-21T10:00:00.000Z',reason:'Pond maintenance'
+  })});
+  assert.equal(response.status,400);
+ });
+ assert.equal(calls.some(call=>call.method==='rpc'),false);
+});
+
+test('transfer cohort picker uses the restricted operational RPC for stocking readers',async()=>{
+ const worker={...member,role:'WORKER',permissions:{'stocking.read':true}};
+ const {client,calls}=fakeSupabase({
+  farm_memberships:[{data:worker,error:null}],farms:[{data:activeFarm,error:null}],
+  'rpc:get_farm_transfer_batches':{data:[{id:'batch-id',pond_id:'pond-id',live_quantity:12}],error:null},
+ });
+ await withServer(operationsRoutes.createOperationsRouter({authenticate:auth(client)}),async base=>{
+  const response=await fetch(`${base}/transfer-batches`);const body=await response.json();
+  assert.equal(response.status,200);assert.equal(body.batches[0].live_quantity,12);
+ });
+ assert.ok(calls.some(call=>call.method==='rpc'&&call.name==='get_farm_transfer_batches'));
+ assert.equal(calls.some(call=>call.table==='production_batches'),false);
+});
+
+test('worker without stocking.write cannot record a fish transfer',async()=>{
+ const worker={...member,role:'WORKER',permissions:{'stocking.read':true}};
+ const {client,calls}=fakeSupabase({farm_memberships:[{data:worker,error:null}],farms:[{data:activeFarm,error:null}]});
+ await withServer(operationsRoutes.createOperationsRouter({authenticate:auth(client)}),async base=>{
+  const response=await fetch(`${base}/transfers`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+   sourcePondId:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',sourceBatchId:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+   destinationPondId:'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',quantitySent:20,transportLosses:0,
+   transferredAt:'2026-12-21T10:00:00.000Z',reason:'Pond maintenance'
+  })});
+  assert.equal(response.status,403);
+ });
+ assert.equal(calls.some(call=>call.method==='rpc'),false);
 });
