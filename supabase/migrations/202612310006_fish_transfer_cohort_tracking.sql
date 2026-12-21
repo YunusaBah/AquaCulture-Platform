@@ -159,11 +159,6 @@ begin
  insert into public.operational_population_movements(farm_id,pond_id,species_id,movement_type,quantity_delta,source_id,note,actor_user_id)
  values(fid,p_source_pond_id,source_batch.species_id,'TRANSFER_OUT',-p_quantity_sent,transfer_id,
   'Transferred to pond '||p_destination_pond_id::text,auth.uid()) returning id into out_movement;
- if p_transport_losses>0 then
-  insert into public.operational_population_movements(farm_id,pond_id,species_id,movement_type,quantity_delta,source_id,note,actor_user_id)
-  values(fid,p_source_pond_id,source_batch.species_id,'MORTALITY',-p_transport_losses,transfer_id,
-   'Transport loss during fish transfer',auth.uid());
- end if;
  insert into public.operational_population_movements(farm_id,pond_id,species_id,movement_type,quantity_delta,source_id,note,actor_user_id)
  values(fid,p_destination_pond_id,source_batch.species_id,'TRANSFER_IN',received,transfer_id,
   'Transferred from pond '||p_source_pond_id::text,auth.uid()) returning id into in_movement;
