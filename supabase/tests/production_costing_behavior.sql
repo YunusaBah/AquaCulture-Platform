@@ -1,7 +1,7 @@
 -- End-to-end costing RPC cases for a disposable local Supabase database.
 -- These cases were not executable in the current environment (no local Postgres).
 begin;
-select plan(31);
+select plan(35);
 
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,created_at,updated_at)
 values ('a2000000-0000-4000-8000-000000000001','authenticated','authenticated','cost-behavior-owner@example.test','',now(),now(),now());
@@ -130,6 +130,26 @@ select ok(abs(
  +(select transport_loss_cost from public.fish_transfers where id=(select transfer_id from fish_transfer_result))
  -(select before_cost from fish_transfer_fixture)
  )<0.011,'source, destination and transport-loss costs reconcile to the pre-transfer balance');
+
+select public.record_stocking('d2000000-0000-4000-8000-000000000002','e2000000-0000-4000-8000-000000000001',4,now(),null,'transfer-cost-test',10);
+create temporary table cost_transfer_fixture as
+select id source_batch_id from public.production_batches
+where stocking_event_id=(select id from public.stocking_events where supplier='transfer-cost-test');
+create temporary table cost_transfer_result as
+select public.record_fish_transfer(
+ 'd2000000-0000-4000-8000-000000000002',
+ (select source_batch_id from cost_transfer_fixture),
+ 'd2000000-0000-4000-8000-000000000001',
+ 2,0,now(),'Fish grading','Cost transfer reconciliation'
+) transfer_id;
+select is((select cost_variance from public.production_batch_reconciliation where batch_id=(select source_batch_id from cost_transfer_fixture)),0::numeric,
+ 'source cohort reconciliation accounts for transfer-out cost');
+select is((select cost_variance from public.production_batch_reconciliation where batch_id=(select destination_batch_id from public.fish_transfers where id=(select transfer_id from cost_transfer_result))),0::numeric,
+ 'destination cohort reconciliation accounts for carried-in cost');
+select is((select count(*)::integer from public.production_cost_ledger where source_type='fish_transfers' and source_id=(select transfer_id from cost_transfer_result) and entry_type='TRANSFER_OUT'),1,
+ 'transfer-out cost is recorded once in the source ledger');
+select is((select count(*)::integer from public.production_cost_ledger where source_type='fish_transfers' and source_id=(select transfer_id from cost_transfer_result) and entry_type='TRANSFER_IN'),1,
+ 'transfer-in cost is recorded once in the destination ledger');
 
 select * from finish();
 rollback;
