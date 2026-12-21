@@ -42,3 +42,10 @@
  .admin-mobile-nav button i{font-size:1.2rem}
  .admin-mobile-nav button.active{background:#edf6ee;color:#23734c}
 }
+
+
+.admin-detail-table{min-width:520px;font-size:.79rem}
+.admin-detail-table thead th{color:#718477;font-size:.68rem;text-transform:uppercase;letter-spacing:.05em}
+.admin-detail-table th[scope=row]{width:130px;color:#718477;font-weight:650}
+.admin-detail-table td{overflow-wrap:anywhere;vertical-align:middle}
+.admin-detail-body .table-responsive{margin:12px 0}
