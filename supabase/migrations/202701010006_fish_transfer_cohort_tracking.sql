@@ -99,8 +99,8 @@ end $$;
 
 create or replace function public.get_farm_transfer_batches()
 returns table(id uuid,pond_id uuid,species_id uuid,live_quantity integer,stocked_at timestamptz)
-language plpgsql stable security definer set search_path='' as $
- declare fid uuid;
+language plpgsql stable security definer set search_path='' as $$
+declare fid uuid;
 begin
  select m.farm_id into fid from public.farm_memberships m join public.farms f on f.id=m.farm_id
  where m.user_id=auth.uid() and m.is_active and f.status='ACTIVE';
@@ -110,7 +110,7 @@ begin
  return query select b.id,b.pond_id,b.species_id,b.live_quantity,b.stocked_at
  from public.production_batches b where b.farm_id=fid and b.live_quantity>0 and not b.is_closed
  order by b.pond_id,b.stocked_at,b.id;
-end $;
+end $$;
 revoke all on function public.get_farm_transfer_batches() from public,anon;
 grant execute on function public.get_farm_transfer_batches() to authenticated;
 
