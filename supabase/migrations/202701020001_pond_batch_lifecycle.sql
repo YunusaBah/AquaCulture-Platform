@@ -141,6 +141,7 @@ begin
   select * into lot from public.feed_purchase_lots
     where id=p_feed_lot_id and farm_id=fid and normalized_unit='kg' for share;
   if not found then raise exception 'Feed product is unavailable' using errcode='P0002'; end if;
+  if lot.purchased_at>p_fed_at then raise exception 'Selected feed lot was purchased after the feeding date' using errcode='23514'; end if;
   product_name:=lot.feed_name; product_type:=lot.feed_type; product_brand:=lot.brand;
   product_formulation:=lot.formulation; product_pellet:=lot.pellet_size;
   if not exists(select 1 from public.production_batches b where b.farm_id=fid and b.pond_id=p_pond_id and b.live_quantity>0 and not b.is_closed and b.stocked_at<=p_fed_at) then

@@ -135,6 +135,20 @@ test('daily feeding validates positive grams and uses the inventory-backed RPC',
  assert.deepEqual(write.args,{p_pond_id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',p_feed_lot_id:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',p_quantity_grams:250,p_fed_at:write.args.p_fed_at,p_observation:'Low'});
 });
 
+test('daily feeding edit exposes only product, grams, observation and date to the reconciliation RPC',async()=>{
+ const manager={...member,role:'MANAGER',permissions:{'feeding.write':true}};
+ const eventId='dddddddd-dddd-4ddd-8ddd-dddddddddddd',lotId='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+ const {client,calls}=fakeSupabase({'farm_memberships':[{data:manager,error:null}],farms:[{data:activeFarm,error:null}],'rpc:edit_daily_feeding':{data:eventId,error:null}});
+ await withServer(operationsRoutes.createOperationsRouter({authenticate:auth(client)}),async base=>{
+  const response=await fetch(`${base}/feeding/${eventId}`,{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({feedLotId:lotId,quantityGrams:250,fedAt:new Date().toISOString(),observation:'High'})});
+  assert.equal(response.status,200);
+  const protectedField=await fetch(`${base}/feeding/${eventId}`,{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({feedLotId:lotId,quantityGrams:250,fedAt:new Date().toISOString(),observation:'High',pondId:farmId})});
+  assert.equal(protectedField.status,400);
+ });
+ const edit=calls.find(call=>call.method==='rpc'&&call.name==='edit_daily_feeding');
+ assert.deepEqual(edit.args,{p_event_id:eventId,p_feed_lot_id:lotId,p_quantity_grams:250,p_fed_at:edit.args.p_fed_at,p_observation:'High'});
+});
+
 test('deactivated membership cannot perform farm operations',async()=>{
  const {client,calls}=fakeSupabase({farm_memberships:[{data:null,error:null}]});
  await withServer(operationsRoutes.createOperationsRouter({authenticate:auth(client,'WORKER')}),async base=>{

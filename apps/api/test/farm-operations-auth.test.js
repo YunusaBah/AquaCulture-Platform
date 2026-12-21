@@ -21,7 +21,7 @@ test('all farm operations endpoints require authentication',async()=>{
 
 test('farm operation writes require authentication before accepting payloads',async()=>{
  await withServer(async base=>{
-  const paths=['/species','/stocking','/feeding','/feeding/daily','/feeding/manual','/feed-lots','/production-batches/00000000-0000-4000-8000-000000000000/close','/production-costs/expenses','/production-costs/expenses/00000000-0000-4000-8000-000000000000/reversals','/inventory','/water-quality','/water-quality/thresholds','/mortality','/harvest','/population/adjustments'];
+  const paths=['/species','/stocking','/feeding','/feeding/daily','/feeding/00000000-0000-4000-8000-000000000000','/feeding/manual','/feed-lots','/production-batches/00000000-0000-4000-8000-000000000000/close','/production-costs/expenses','/production-costs/expenses/00000000-0000-4000-8000-000000000000/reversals','/inventory','/water-quality','/water-quality/thresholds','/mortality','/harvest','/population/adjustments'];
   for(const path of paths){
    const response=await fetch(`${base}/api/v1/farm/operations${path}`,{method:path.endsWith('thresholds')?'PUT':'POST',headers:{'Content-Type':'application/json'},body:'{}'});
    assert.equal(response.status,401,`${path} should reject unauthenticated writes`);

@@ -58,3 +58,6 @@ The local chain contains 30 migrations. The 23-migration foundation ends at `202
 
 
 202701020001_pond_batch_lifecycle.sql adds pond-scoped sequential batch numbers, an explicit zero-population close RPC, a farm-scoped pond lifecycle summary, and inventory-backed daily feeding. Run the full migration history and pgTAP suite in the CI disposable Supabase environment before applying it to a shared database. The local Docker engine is not required for ordinary API and web tests.
+
+
+202701020002_audited_feeding_edits.sql adds atomic correction of FIFO daily feeding and an immutable before/after inventory and cohort allocation audit trail. It rejects edits that require replaying later accounting activity.
