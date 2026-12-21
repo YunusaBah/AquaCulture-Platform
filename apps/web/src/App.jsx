@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Route, Routes, useNavigate } from 'react-router-dom'
 import { apiClient } from './lib/api.js'
 import { supabase } from './lib/supabase.js'
@@ -7,6 +7,23 @@ import './App.css'
 
 const AdminPage = lazy(() => import('./pages/AdminPage.jsx'))
 const FarmPage = lazy(() => import('./pages/FarmPage.jsx'))
+
+
+function ZoomControls() {
+  const [zoom, setZoom] = useState(() => {
+    const saved = Number(window.localStorage.getItem('aquaculture-ui-zoom'))
+    return Number.isFinite(saved) && saved >= 0.85 && saved <= 1.25 ? saved : 1
+  })
+  useEffect(() => {
+    document.documentElement.style.setProperty('--app-zoom', String(zoom))
+    window.localStorage.setItem('aquaculture-ui-zoom', String(zoom))
+  }, [zoom])
+  return <div className="app-zoom-controls" role="group" aria-label="Display size controls">
+    <button type="button" aria-label="Decrease display size" title="Decrease display size" disabled={zoom <= 0.85} onClick={() => setZoom(value => Math.max(0.85, Number((value - 0.05).toFixed(2))))}><i className="bi bi-dash-lg" /></button>
+    <button type="button" className="app-zoom-value" aria-label="Reset display size" title="Reset display size" onClick={() => setZoom(1)}>{Math.round(zoom * 100)}%</button>
+    <button type="button" aria-label="Increase display size" title="Increase display size" disabled={zoom >= 1.25} onClick={() => setZoom(value => Math.min(1.25, Number((value + 0.05).toFixed(2))))}><i className="bi bi-plus-lg" /></button>
+  </div>
+}
 
 const emptyForm = { farmName: '', applicantName: '', email: '', phone: '', location: '', farmDescription: '' }
 
@@ -67,7 +84,7 @@ function PublicHome() {
   return <div className="site-shell">
     <nav className="navbar navbar-expand-lg navbar-light bg-white border-bottom sticky-top"><div className="container py-2">
       <a className="navbar-brand fw-bold d-flex align-items-center gap-2" href="#home"><span className="brand-mark"><i className="bi bi-water" /></span>AquaCulture</a>
-      <div className="d-flex align-items-center gap-3"><a className="nav-link d-none d-sm-inline" href="#platform">Platform</a><a className="nav-link d-none d-sm-inline" href="#process">How it works</a><a className="btn btn-success rounded-pill px-4" href="#apply">Register a farm</a></div>
+      <div className="d-flex align-items-center flex-wrap justify-content-end gap-2 gap-lg-3"><a className="nav-link d-none d-md-inline" href="#platform">Platform</a><a className="nav-link d-none d-md-inline" href="#process">How it works</a><a className="btn btn-outline-success btn-sm rounded-pill px-3" href="/farm"><i className="bi bi-box-arrow-in-right me-1"/>Farm sign in</a><a className="btn btn-outline-secondary btn-sm rounded-pill px-3" href="/admin"><i className="bi bi-shield-lock me-1"/>Admin</a><a className="btn btn-success btn-sm rounded-pill px-3" href="#apply">Register a farm</a></div>
     </div></nav>
     <main>
       <section className="hero-section" id="home"><div className="container py-5"><div className="row align-items-center g-5 py-lg-5">
@@ -100,6 +117,6 @@ function PublicHome() {
     <footer className="site-footer py-4"><div className="container d-flex flex-column flex-md-row justify-content-between gap-2"><span className="fw-bold"><i className="bi bi-water me-2" />AquaCulture</span><span className="text-secondary small">A better way to manage aquaculture.</span><span className="text-secondary small">© {new Date().getFullYear()} AquaCulture Platform</span></div></footer>
   </div>
 }
-function App() { return <Suspense fallback={<main className="container py-5 text-center" role="status">Loading workspace…</main>}><Routes><Route path="/auth/callback" element={<AuthCallbackPage />} /><Route path="/admin/*" element={<AdminPage />} /><Route path="/farm/*" element={<FarmPage />} /><Route path="*" element={<PublicHome />} /></Routes></Suspense> }
+function App() { return <><Suspense fallback={<main className="container py-5 text-center" role="status">Loading workspace…</main>}><Routes><Route path="/auth/callback" element={<AuthCallbackPage />} /><Route path="/admin/*" element={<AdminPage />} /><Route path="/farm/*" element={<FarmPage />} /><Route path="*" element={<PublicHome />} /></Routes></Suspense><ZoomControls /></> }
 
 export default App
