@@ -161,7 +161,7 @@ test('fish transfer rejects same source and destination pond before database mut
 });
 
 test('transfer cohort picker uses the restricted operational RPC for stocking readers',async()=>{
- const worker={...member,role:'WORKER',permissions:{'stocking.read':true}};
+ const worker={...member,role:'WORKER',permissions:{'stocking.read':true,'stocking.write':true}};
  const {client,calls}=fakeSupabase({
   farm_memberships:[{data:worker,error:null}],farms:[{data:activeFarm,error:null}],
   'rpc:get_farm_transfer_batches':{data:[{id:'batch-id',pond_id:'pond-id',live_quantity:12}],error:null},
