@@ -5,6 +5,7 @@ import { useSupabaseSession } from '../lib/use-supabase-session.js'
 import './FarmPage.css'
 
 const FarmOperations=lazy(()=>import('./FarmOperations.jsx'))
+const FarmMarketplace=lazy(()=>import('./FarmMarketplace.jsx'))
 
 const emptyProfile={name:'',location:'',contactEmail:'',contactPhone:''}
 const emptyPond={name:'',pondType:'',areaM2:'',capacity:'',waterSource:'',notes:''}
@@ -26,6 +27,7 @@ const farmNavigation = [
   { id: 'costing', label: 'Production costing', icon: 'bi-cash-coin', group: 'FINANCE', permission: 'financial_reports.read' },
   { id: 'reports', label: 'Reports', icon: 'bi-file-earmark-bar-graph', group: 'INSIGHTS', permission: 'reports.read' },
   { id: 'staff', label: 'Staff & access', icon: 'bi-people', group: 'FARM SETUP', ownerOnly: true },
+  { id: 'marketplace', label: 'Marketplace Management', icon: 'bi-shop', group: 'WORKSPACE', permission: 'marketplace.manage' },
 ]
 function canSeeFarmModule(item, permissions, isOwner) {
   if (item.ownerOnly) return isOwner
@@ -118,7 +120,8 @@ function FarmWorkspace({session}){
    </section>}
    {activeModule==='farm-settings'&&workspace.membership.role==='OWNER'&&<section className="farm-card farm-setup"><div className="farm-card-title"><div><span className="eyebrow">FARM SETTINGS</span><h2>Farm profile</h2><p className="text-secondary">Keep your farm identity and contact details up to date.</p></div><button type="button" className="btn btn-success rounded-pill" onClick={()=>setShowProfileForm(true)}><i className="bi bi-pencil-square me-2"/>Edit profile</button></div><div className="table-responsive"><table className="table align-middle farm-data-table"><tbody><tr><th>Farm name</th><td>{profile.name||'—'}</td></tr><tr><th>Location</th><td>{profile.location||'—'}</td></tr><tr><th>Contact email</th><td>{profile.contactEmail||'—'}</td></tr><tr><th>Contact phone</th><td>{profile.contactPhone||'—'}</td></tr></tbody></table></div>{showProfileForm&&<div className="farm-modal-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)setShowProfileForm(false)}}><section className="farm-modal-panel" role="dialog" aria-modal="true" aria-labelledby="farm-profile-modal-title"><div className="farm-modal-heading"><h3 id="farm-profile-modal-title">Edit farm profile</h3><button type="button" className="btn-close" aria-label="Close profile form" onClick={()=>setShowProfileForm(false)}/></div><form onSubmit={async event=>{if(await saveProfile(event))setShowProfileForm(false)}}><div className="row g-3"><div className="col-md-6"><label className="form-label">Farm name</label><input className="form-control" required minLength="2" maxLength="120" value={profile.name} onChange={e=>setProfile({...profile,name:e.target.value})}/></div><div className="col-md-6"><label className="form-label">Location</label><input className="form-control" required minLength="2" maxLength="160" value={profile.location} onChange={e=>setProfile({...profile,location:e.target.value})}/></div><div className="col-md-6"><label className="form-label">Contact email</label><input className="form-control" type="email" value={profile.contactEmail} onChange={e=>setProfile({...profile,contactEmail:e.target.value})}/></div><div className="col-md-6"><label className="form-label">Contact phone</label><input className="form-control" value={profile.contactPhone} onChange={e=>setProfile({...profile,contactPhone:e.target.value})}/></div></div><button className="btn btn-success rounded-pill px-4 mt-3" disabled={busy}>Save farm profile</button></form></section></div>}</section>}
    {activeModule==='dashboard'&&<FarmOperations ponds={ponds} permissions={workspace.membership.permissions} isOwner={workspace.membership.role==='OWNER'} activeModule={activeModule} onModuleChange={selectModule}/>}
-   {!['overview','ponds','farm-settings','dashboard'].includes(activeModule)&&<FarmOperations ponds={ponds} permissions={workspace.membership.permissions} isOwner={workspace.membership.role==='OWNER'} activeModule={activeModule} onModuleChange={selectModule}/>}
+   {activeModule==='marketplace'&&<FarmMarketplace/>}
+   {!['overview','ponds','farm-settings','dashboard','marketplace'].includes(activeModule)&&<FarmOperations ponds={ponds} permissions={workspace.membership.permissions} isOwner={workspace.membership.role==='OWNER'} activeModule={activeModule} onModuleChange={selectModule}/>}
   </>}
  </main>
  <nav className="farm-mobile-nav" aria-label="Mobile farm navigation">

@@ -1,6 +1,6 @@
 # Platform administrator console
 
-The React administrator workspace is served at `/admin`. It supports password sign-in, application queues, application review, payment-reference recording, payment verification/rejection, farm approval with an owner invitation, and farm lifecycle/audit review.
+The React administrator workspace sign-in is served at `/control/sign-in` and is omitted from public navigation. It supports password sign-in, application queues, application review, payment-reference recording, payment verification/rejection, farm approval with an owner invitation, farm lifecycle/audit review, and marketplace moderation.
 
 ## Required web environment
 
@@ -20,7 +20,7 @@ There is deliberately no public administrator registration or role-assignment en
 
 1. A trusted operator creates or invites the initial administrator through Supabase Authentication.
 2. The operator assigns the trusted application metadata claim `platform_role: PLATFORM_ADMIN` to that user using a trusted Supabase administrative process.
-3. The user signs in at `/admin`.
+3. The user signs in at `/control/sign-in`.
 4. The API independently validates the access token and checks the signed `app_metadata.platform_role` claim before any administrator route uses its server-side privileged client.
 
 Do not put the role in `user_metadata`; users can edit that metadata. Do not expose the service-role/secret key to the browser. Keep a controlled record of who has administrator access.

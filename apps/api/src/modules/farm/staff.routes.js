@@ -6,7 +6,7 @@ const {readEnv}=require('../../config/env');
 
 const id=z.string().uuid();
 const staffInvitationMarker='aquaculture_staff_invitation';
-const permissionKeys=['ponds.manage','species.read','species.write','stocking.read','stocking.write','feeding.read','feeding.write','inventory.write','water_quality.read','water_quality.write','water_quality.manage','mortality.read','mortality.write','harvest.read','harvest.write','population.read','population.manage','production_cost.write','reports.read','financial_reports.read'];
+const permissionKeys=['ponds.manage','species.read','species.write','stocking.read','stocking.write','feeding.read','feeding.write','inventory.write','water_quality.read','water_quality.write','water_quality.manage','mortality.read','mortality.write','harvest.read','harvest.write','population.read','population.manage','production_cost.write','reports.read','financial_reports.read','marketplace.manage'];
 const permissionsSchema=z.record(z.string(),z.boolean()).refine(value=>Object.keys(value).every(key=>permissionKeys.includes(key)),'Unknown permission key');
 const inviteSchema=z.object({email:z.string().trim().toLowerCase().email().max(254),role:z.enum(['MANAGER','WORKER']),permissions:permissionsSchema.default({})}).strict();
 async function owner(req,res){
