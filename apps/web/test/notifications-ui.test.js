@@ -2,13 +2,16 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
+import { toastAccessibility } from '../src/components/toast-accessibility.js'
 const source = relative => fs.readFileSync(path.join(import.meta.dirname, '../src', relative), 'utf8')
 
 test('toast provider exposes accessible dismissible live feedback and suppresses duplicate messages', () => {
   const markup = source('components/ToastProvider.jsx')
-  assert.match(markup, /role=\{item\.type === 'error' \? 'alert' : 'status'\}/)
+  assert.match(markup, /\.\.\.toastAccessibility\(item\.type\)/)
   assert.match(markup, /aria-label="Dismiss notification"/)
   assert.match(markup, /current\.some\(item => item\.key === key\)/)
+  for (const type of ['error', 'network', 'validation', 'authentication']) assert.deepEqual(toastAccessibility(type), { role: 'alert', 'aria-live': 'assertive' })
+  for (const type of ['success', 'warning', 'info']) assert.deepEqual(toastAccessibility(type), { role: 'status', 'aria-live': 'polite' })
 })
 
 test('marketplace image has accessible missing-image fallback and signed URL refresh behaviour', () => {
