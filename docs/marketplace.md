@@ -11,6 +11,7 @@ The schema is added by `supabase/migrations/202701030001_marketplace_foundation.
 Public marketplace routes:
 
 - `GET /api/v1/marketplace/listings` - filtered, paginated eligible listings.
+- `GET /api/v1/marketplace/filters` - species and farm locations represented by published, available listings.
 - `GET /api/v1/marketplace/listings/:listingId` - listing, approved farm and explicitly visible contact methods.
 
 Authenticated customer routes (authentication is required only for orders, reports, and order history):
@@ -19,6 +20,8 @@ Authenticated customer routes (authentication is required only for orders, repor
 - `GET /api/v1/marketplace/orders` - own orders and status history.
 - `POST /api/v1/marketplace/orders/:orderId/transitions` - customer cancellation while submitted.
 - `POST /api/v1/marketplace/listings/:listingId/reports` - submit a listing report.
+- `GET /api/v1/marketplace/notifications` - list notifications owned by the signed-in user and return the unread count.
+- `PATCH /api/v1/marketplace/notifications/:notificationId/read` and `POST /api/v1/marketplace/notifications/read-all` - persist read state.
 
 Farm-owner and delegated manager routes are under `/api/v1/marketplace/farm`. They cover species, listing CRUD/status, image upload and removal, public contact settings, and incoming orders. A manager needs the explicit `marketplace.manage` permission; only owners can change public contact settings.
 
@@ -31,6 +34,10 @@ Guest cart items are stored in browser local storage and survive refreshes and t
 ## Order lifecycle and stock
 
 Payment is arranged directly between customer and farmer. New orders use `NOT_RECORDED`; the marketplace does not claim payment. `marketplace_submit_checkout` is a security-definer transaction that validates the authenticated customer, idempotency key, current listing and farm eligibility, supported fulfilment, minimum quantity, and stock. It locks listing rows in a stable order and decrements stock before returning. Multi-farm checkouts create separate farm orders under one customer checkout. Rejection or permitted customer cancellation returns each reservation once using `stock_released_at`. Status changes are checked and recorded in status history with the actor and timestamp.
+
+The farm workspace presents incoming orders in a responsive table with payment status displayed separately from fulfilment status. Customer order history also identifies the farm and lists payment, fulfilment and order status independently. The `NOT_RECORDED` payment value is rendered as “Not recorded”; completion does not update payment. Farm public contact controls remain owner-only and are opt-in. Marketplace reports use the authenticated report endpoint from a cancellable modal. Product image metadata remains associated with listings in the private bucket; listing responses mint signed URLs after the existing eligibility checks.
+
+Species and location filter options are loaded from published listings with positive available stock and eligible active farms. The application-wide toast layer supports dismissible success, error, warning and information feedback. Farm profile, pond, contact and marketplace report flows use toast feedback alongside their existing inline error/status messaging. The farm navigation retains the authenticated farm name, a locally persisted theme preference and a safe-area-aware mobile navigation bar.
 
 ## Local verification
 
@@ -50,4 +57,6 @@ API code is CommonJS and has no separate compile/build script; `npm --prefix app
 
 ## Limitations
 
-The first version provides quantity-based checkout, collection or farm-arranged delivery and direct farmer contact. It does not take payment, promise delivery, or run an expiry scheduler.
+Delivery pricing is added by `supabase/migrations/202701040001_marketplace_delivery_pricing.sql`. Farm owners and delegated marketplace managers configure delivery availability and a fixed GMD fee per listing (zero means free). The checkout endpoint rejects client-supplied fee fields. The checkout RPC reads fees from locked listing rows, charges zero for collection, and snapshots each line's fee plus the farm-order aggregate. Existing multi-farm splitting, idempotency, stock decrement and release rules remain in the database transaction. Validate this migration against an isolated Supabase database before deployment; it has not been applied to production.
+
+Persistent user notifications are added by `supabase/migrations/202701040002_user_notifications.sql`. Triggers create deduplicated notifications for farm marketplace order submissions, order status changes, and farm application changes for trusted platform administrators. RLS and API predicates scope reads and read-state updates to the authenticated user. The farm top bar polls every 30 seconds and supports marking one or all notifications read. Inventory and production events are not included because this repository has no existing alert event model to consume. The toast layer remains transient feedback and is separate from the notification centre. Checkout does not take payment, promise delivery, or run an expiry scheduler.
