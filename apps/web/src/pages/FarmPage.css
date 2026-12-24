@@ -440,3 +440,6 @@ html[data-farm-theme="dark"] .farm-shell{background:#14231d;color:#e5f1e9}html[d
 @media(min-width:768px){
  .farm-shell .farm-sidebar{position:fixed;top:0;bottom:0;overflow:hidden}
 }
+
+.farm-nav-drag-ghost{position:fixed;z-index:1000;pointer-events:none;transform:translate(-50%,-65%);display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:#dcece4;color:#123d32;box-shadow:0 5px 18px #123d3255;font-size:1.4rem}
+.farm-mobile-more-menu .nav-dragging{outline:2px dashed #2e765d;background:#dcece4}
