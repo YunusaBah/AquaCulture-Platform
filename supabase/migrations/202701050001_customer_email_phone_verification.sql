@@ -64,6 +64,6 @@ exception when unique_violation then
  select c.id into v_checkout_id from public.marketplace_checkouts c where c.customer_id=uid and c.idempotency_key=p_idempotency_key;
  if v_checkout_id is not null then return jsonb_build_object('checkoutId',v_checkout_id,'duplicate',true); end if; raise;
 end; $$;
-revoke all on function public.marketplace_submit_checkout(uuid,text,text,text,jsonb) from public,anon;
-grant execute on function public.marketplace_submit_checkout(uuid,text,text,text,jsonb) to authenticated;
+revoke all on function public.marketplace_submit_checkout(uuid,text,text,jsonb) from public,anon;
+grant execute on function public.marketplace_submit_checkout(uuid,text,text,jsonb) to authenticated;
 commit;
