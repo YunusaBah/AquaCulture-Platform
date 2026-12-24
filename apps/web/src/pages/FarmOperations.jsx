@@ -6,7 +6,9 @@ import StaffManagement from './StaffManagement'
 import WaterManagement from './WaterManagement'
 import FarmDashboard from './FarmDashboard'
 
-const farmOperationCache = new Map()\n\nfunction FarmOperations({ ponds = [], permissions = {}, isOwner = false, activeModule = 'dashboard', cacheKey = 'default' }) {
+const farmOperationCache = new Map()
+
+function FarmOperations({ ponds = [], permissions = {}, isOwner = false, activeModule = 'dashboard', cacheKey = 'default' }) {
   const {notify}=useToast()
   const tab=activeModule; const [data,setData]=useState({species:[],inventory:[],feedLots:[],pondLifecycle:[],population:[],movements:[],stocking:[],feeding:[],water:[],mortality:[],harvest:[],thresholds:[],batches:[],transferBatches:[],transfers:[],reports:null})
   const [busy,setBusy]=useState(false); const [error,setError]=useState(''); const [notice,setNotice]=useState(''); const [editingSpecies,setEditingSpecies]=useState(null); const [activeForm,setActiveForm]=useState(null); const [selectedFeedLotId,setSelectedFeedLotId]=useState('')
