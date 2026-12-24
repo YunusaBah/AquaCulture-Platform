@@ -12,8 +12,7 @@ const emptyProfile={name:'',location:'',contactEmail:'',contactPhone:''}
 const emptyPond={name:'',pondType:'',areaM2:'',capacity:'',waterSource:'',notes:''}
 
 const farmNavigation = [
-  { id: 'dashboard', label: 'Dashboard', icon: 'bi-grid-1x2', group: 'WORKSPACE', permission: 'reports.read' },
-  { id: 'overview', label: 'Operations overview', icon: 'bi-speedometer2', group: 'WORKSPACE' },
+  { id: 'dashboard', label: 'Home', icon: 'bi-house-door', group: 'WORKSPACE' },
   { id: 'ponds', label: 'Ponds', icon: 'bi-water', group: 'FARM SETUP' },
   { id: 'farm-settings', label: 'Farm settings', icon: 'bi-sliders', group: 'FARM SETUP', ownerOnly: true },
   { id: 'species', label: 'Fish species', icon: 'bi-droplet-fill', group: 'PRODUCTION', permission: 'species.read' },
@@ -25,7 +24,6 @@ const farmNavigation = [
   { id: 'mortality', label: 'Mortality', icon: 'bi-activity', group: 'PRODUCTION', permission: 'mortality.read' },
   { id: 'harvest', label: 'Harvest', icon: 'bi-basket', group: 'PRODUCTION', permission: 'harvest.read' },
   { id: 'population', label: 'Population', icon: 'bi-bar-chart-line', group: 'PRODUCTION', permission: 'population.read' },
-  { id: 'finance', label: 'Financial overview', icon: 'bi-graph-up-arrow', group: 'FINANCE', permission: 'financial_reports.read' },
   { id: 'costing', label: 'Production costing', icon: 'bi-cash-coin', group: 'FINANCE', permission: 'financial_reports.read' },
   { id: 'reports', label: 'Reports', icon: 'bi-file-earmark-bar-graph', group: 'INSIGHTS', permission: 'reports.read' },
   { id: 'staff', label: 'Staff & access', icon: 'bi-people', group: 'FARM SETUP', ownerOnly: true },
@@ -55,8 +53,8 @@ function FarmWorkspace({session}){
  const [passwordSetupNotice,setPasswordSetupNotice]=useState('')
  const [showPondForm,setShowPondForm]=useState(false)
  const [showProfileForm,setShowProfileForm]=useState(false)
- const [activeModule,setActiveModule]=useState('overview')
- const [sidebarCollapsed]=useState(false)
+ const [activeModule,setActiveModule]=useState('dashboard')
+ const [sidebarCollapsed,setSidebarCollapsed]=useState(false)
  const [mobileMoreOpen,setMobileMoreOpen]=useState(false)
  const [darkMode,setDarkMode]=useState(()=>localStorage.getItem('aquaculture-farm-theme')==='dark')
  const [notifications,setNotifications]=useState([]),[unreadCount,setUnreadCount]=useState(0),[notificationsOpen,setNotificationsOpen]=useState(false)
@@ -109,20 +107,20 @@ function FarmWorkspace({session}){
  const mobilePrimary=['dashboard','feeding','stocking','reports'].map(id=>visibleModules.find(item=>item.id===id)).filter(Boolean)
  const mobileMore=visibleModules.filter(item=>!mobilePrimary.some(primary=>primary.id===item.id))
  const selectModule=id=>{setActiveModule(id);setMobileMoreOpen(false);window.scrollTo({top:0,behavior:'smooth'})}
- const renderNavItem=item=><button key={item.id} type="button" className={`farm-nav-link ${activeModule===item.id?'active':''}`} onClick={()=>selectModule(item.id)} title={sidebarCollapsed?item.label:undefined} aria-current={activeModule===item.id?'page':undefined}><i className={`bi ${item.icon}`} aria-hidden="true"/><span>{item.label}</span></button>
+ const renderNavItem=item=><button key={item.id} type="button" className={`farm-nav-link ${activeModule===item.id?'active':''}`} onClick={()=>selectModule(item.id)} title={sidebarCollapsed?item.label:undefined} aria-label={item.label} aria-current={activeModule===item.id?'page':undefined}><i className={`bi ${item.icon}`} aria-hidden="true"/><span>{item.label}</span></button>
  return <div className={`farm-shell ${sidebarCollapsed?'sidebar-collapsed':''}`}>
  <aside className="farm-sidebar" aria-label="Farm workspace navigation">
   <a href="/" className="farm-brand" aria-label="AquaCulture home"><img className="farm-brand-logo" src="/aquaculture-logo.webp" alt="AquaCulture"/></a>
   <div className="farm-sidebar-scroll">
-   {['WORKSPACE','FARM SETUP','PRODUCTION','WATER MANAGEMENT','FINANCE','INSIGHTS'].map(group=>{const items=visibleModules.filter(item=>item.group===group);return items.length>0?<div className="farm-nav-group" key={group}><div className="farm-side-caption">{group}</div>{items.map(renderNavItem)}</div>:null})}
+   <nav className="farm-flat-navigation" aria-label="Farm modules">{visibleModules.map(renderNavItem)}</nav>
   </div>
-  <div className="farm-side-bottom"><div className="farm-user-icon">{(session.user.email||'F')[0].toUpperCase()}</div><div className="farm-user-copy"><strong>{session.user.email}</strong><small>{workspace?.membership.role||'Farm member'}</small></div><button className="farm-signout" onClick={signOut} title="Sign out" aria-label="Sign out"><i className="bi bi-box-arrow-right"/></button></div>
+  <div className="farm-side-bottom"><div className="farm-user-icon">{(session.user.email||'F')[0].toUpperCase()}</div><div className="farm-user-copy"><strong>{session.user.email}</strong><small>{workspace?.membership.role||'Farm member'}</small></div></div>
  </aside>
  <main className="farm-main">
   <header className="farm-topbar">
+   <button type="button" className="farm-sidebar-toggle" onClick={()=>setSidebarCollapsed(value=>!value)} aria-label={sidebarCollapsed?'Expand sidebar':'Collapse sidebar'} aria-expanded={!sidebarCollapsed} title={sidebarCollapsed?'Expand sidebar':'Collapse sidebar'}><i className={`bi ${sidebarCollapsed?'bi-layout-sidebar-inset':'bi-layout-sidebar'}`}/></button>
    <div className="farm-mobile-brand" aria-label="Current farm"><img src="/aquaculture-logo.webp" alt="AquaCulture"/><span>{workspace?.farm.name||"Your farm"}</span></div>
    <div className="farm-topbar-spacer"/>
-   <button className="farm-topbar-signout" onClick={signOut} aria-label="Sign out" title="Sign out"><i className="bi bi-box-arrow-right"/></button>
    <div className="farm-notification-wrap" ref={notificationWrapRef}>
     <button type="button" className="farm-topbar-action farm-notification-button" aria-label={`Notifications, ${unreadCount} unread`} aria-expanded={notificationsOpen} onClick={()=>{setNotificationsOpen(value=>!value);void loadNotifications(true)}}><i className="bi bi-bell"/>{unreadCount>0&&<span className="farm-unread-badge">{unreadCount>99?'99+':unreadCount}</span>}</button>
     {notificationsOpen&&<section className="farm-notification-menu" aria-label="Notifications">
@@ -131,8 +129,8 @@ function FarmWorkspace({session}){
     </section>}
    </div>
    <button type="button" className="farm-topbar-action" onClick={()=>setDarkMode(value=>!value)} aria-label={darkMode?'Switch to light theme':'Switch to dark theme'} title="Toggle theme"><i className={`bi ${darkMode?'bi-sun':'bi-moon'}`}/></button>
-  </header>
-  {error&&<div className="alert alert-danger" role="alert">{error}</div>}{notice&&<div className="alert alert-success" role="status">{notice}</div>}
+   <button className="farm-topbar-signout" onClick={signOut} aria-label="Sign out" title="Sign out"><i className="bi bi-box-arrow-right"/></button>
+  </header>  {error&&<div className="alert alert-danger" role="alert">{error}</div>}{notice&&<div className="alert alert-success" role="status">{notice}</div>}
   {busy&&!workspace?<div className="farm-loading">Loading your secure farm workspace…</div>:workspace&&<>
    {activeModule==='overview'&&<><section className="farm-welcome" id="overview"><div><span className="eyebrow">FARM OVERVIEW</span><h2>Good records grow better farms.</h2><p>Manage your ponds, production, water quality, staff and farm performance from one workspace.</p></div><div className="farm-welcome-icon"><i className="bi bi-graph-up-arrow"/></div></section><section className="farm-metrics"><article><span>Registered ponds</span><strong>{ponds.length}</strong><small>Across your farm</small></article><article><span>Farm access</span><strong>{workspace.membership.role}</strong><small>Your current role</small></article><article><span>Workspace</span><strong>{workspace.farm.status==='ACTIVE'?'Active':'Restricted'}</strong><small>Tenant status</small></article></section><section className="farm-card farm-overview-shortcuts"><div className="farm-card-title"><div><span className="eyebrow">QUICK ACCESS</span><h2>Farm modules</h2><p className="text-secondary">Open the tools you need without leaving this workspace.</p></div></div><div className="farm-shortcut-grid">{visibleModules.filter(item=>!['overview','farm-settings'].includes(item.id)).map(item=><button type="button" key={item.id} className="farm-shortcut" onClick={()=>selectModule(item.id)}><span><i className={`bi ${item.icon}`}/></span><strong>{item.label}</strong><i className="bi bi-arrow-up-right"/></button>)}</div></section></>}
    {activeModule==='ponds'&&<section className="farm-card" id="ponds"><div className="farm-card-title"><div><span className="eyebrow">FARM SETUP</span><h2>Pond management</h2><p className="text-secondary">Create and maintain the ponds belonging to this farm.</p></div>{canManagePonds&&<button className="btn btn-success rounded-pill" onClick={()=>{setEditing(null);setPond(emptyPond);setShowPondForm(v=>!v)}}><i className="bi bi-plus-lg me-2"/>Add pond</button>}</div>
