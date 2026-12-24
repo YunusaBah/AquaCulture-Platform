@@ -356,3 +356,5 @@ html[data-farm-theme="dark"] .farm-shell{background:#14231d;color:#e5f1e9}html[d
   background:var(--fern);
   color:var(--leaf);
 }
+
+.farm-brand{min-width:0}.farm-brand-logo{display:block;flex:0 0 66px;width:66px;height:66px;object-fit:contain;background:#fff;border-radius:12px}.farm-shell.sidebar-collapsed .farm-brand-logo{width:48px;height:48px;flex-basis:48px}.farm-auth-logo{display:flex;justify-content:center;margin:8px auto 18px}.farm-auth-logo img{width:150px;height:150px;object-fit:contain;background:#fff;border-radius:18px}.farm-mobile-brand img{width:42px;height:42px;object-fit:contain;background:#fff;border-radius:8px}
