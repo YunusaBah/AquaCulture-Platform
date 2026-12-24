@@ -4,6 +4,7 @@ import { Bar, Line } from 'react-chartjs-2'
 import { BarElement, CategoryScale, Chart as ChartJS, Filler, Legend, LinearScale, LineElement, PointElement, Tooltip } from 'chart.js'
 
 ChartJS.register(CategoryScale,LinearScale,PointElement,LineElement,BarElement,Tooltip,Legend,Filler)
+const dashboardCache=new Map()
 const money=value=>`GMD ${Number(value||0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}`
 const dateLabel=value=>new Date(value).toLocaleDateString(undefined,{month:'short',day:'numeric'})
 const endExclusive=date=>{const d=new Date(`${date}T00:00:00`);d.setDate(d.getDate()+1);return d.toISOString()}
@@ -16,7 +17,7 @@ export default function FarmDashboard({call,ponds,financeMode=false}) {
  const today=new Date(),monthAgo=new Date();monthAgo.setDate(today.getDate()-29)
  const asDate=value=>value.toISOString().slice(0,10)
  const [from,setFrom]=useState(asDate(monthAgo)),[to,setTo]=useState(asDate(today)),[pondId,setPondId]=useState(''),[data,setData]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[paidOrders,setPaidOrders]=useState([])
- const load=useCallback(async(filters)=>{setBusy(true);setError('');try{const params=new URLSearchParams({from:new Date(`${filters.from}T00:00:00`).toISOString(),to:endExclusive(filters.to)});if(filters.pondId)params.set('pondId',filters.pondId);setData(await call(`/dashboard?${params}`))}catch(e){setError(e.message)}finally{setBusy(false)}},[call])
+ const load=useCallback(async(filters)=>{const key=JSON.stringify(filters);const cached=dashboardCache.get(key);if(cached&&Date.now()-cached.at<45000){setData(cached.data);return}setBusy(true);setError('');try{const params=new URLSearchParams({from:new Date(`${filters.from}T00:00:00`).toISOString(),to:endExclusive(filters.to)});if(filters.pondId)params.set('pondId',filters.pondId);const result=await call(`/dashboard?${params}`);setData(result);dashboardCache.set(key,{at:Date.now(),data:result})}catch(e){setError(e.message)}finally{setBusy(false)}},[call])
  useEffect(()=>{const timer=window.setTimeout(()=>void load({from,to,pondId}),200);return()=>window.clearTimeout(timer)},[load,from,to,pondId])
  useEffect(()=>{if(!financeMode)return;let active=true;apiClient.get('/api/v1/marketplace/farm/orders').then(result=>{if(active)setPaidOrders((result.orders||[]).filter(order=>order.payment_status==='PAID'&&String(order.created_at||'').slice(0,10)>=from&&String(order.created_at||'').slice(0,10)<=to))}).catch(()=>{if(active)setPaidOrders([])});return()=>{active=false}},[financeMode,from,to])
  async function submit(event){event.preventDefault();await load({from,to,pondId})}
