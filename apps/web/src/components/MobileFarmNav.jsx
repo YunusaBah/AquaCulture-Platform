@@ -64,15 +64,14 @@ export default function MobileFarmNav({modules,active,onSelect,onSignOut}){
   if(editing){if(selected&&selected!==id)swap(selected,id);else setSelected(id);return}
   onSelect(id);setMore(false)
  }
- function props(id){return {'data-mobile-module':id,onPointerDown:e=>down(e,id),onPointerMove:move,onPointerUp:up,onPointerCancel:cancel,onContextMenu:e=>e.preventDefault()}}
  return <nav ref={nav} className="farm-mobile-nav" aria-label="Mobile farm navigation">
- {primary.map(id=>{const item=modules.find(m=>m.id===id);return <button type="button" key={id} {...props(id)} className={`farm-mobile-nav-item ${active===id?'active':''} ${selected===id?'nav-dragging':''}`} onClick={()=>click(id)}><i className={`bi ${item.icon}`}/><span>{item.label}</span></button>})}
+ {primary.map(id=>{const item=modules.find(m=>m.id===id);return <button type="button" key={id} data-mobile-module={id} onPointerDown={e=>down(e,id)} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onContextMenu={e=>e.preventDefault()} className={`farm-mobile-nav-item ${active===id?'active':''} ${selected===id?'nav-dragging':''}`} onClick={()=>click(id)}><i className={`bi ${item.icon}`}/><span>{item.label}</span></button>})}
  <div className="farm-mobile-more-wrap"><button type="button" className={`farm-mobile-nav-item ${more?'active':''}`} onClick={()=>{setMore(v=>!v);setEditing(false);setSelected(null)}} aria-expanded={more}><i className="bi bi-three-dots"/><span>More</span></button>
  {more&&<div className="farm-mobile-more-menu">
  <button type="button" onClick={()=>{setEditing(v=>!v);setSelected(null)}}><i className={`bi ${editing?'bi-check-lg':'bi-sliders'}`}/>{editing?'Done editing':'Customize navigation'}</button>
  {editing&&<p className="nav-edit-hint">Drag an icon onto another, or tap two modules to swap.</p>}
- {editing&&primary.map(id=>{const item=modules.find(m=>m.id===id);return <button key={id} type="button" {...props(id)} className={`nav-edit-item ${selected===id?'nav-dragging':''}`} onClick={()=>click(id)}><i className={`bi ${item.icon}`}/>{item.label}<i className="bi bi-grip-vertical"/></button>})}
- {secondary.map(item=><button type="button" key={item.id} {...props(item.id)} className={selected===item.id?'nav-dragging':active===item.id?'active':''} onClick={()=>click(item.id)}><i className={`bi ${item.icon}`}/>{item.label}{editing&&<i className="bi bi-grip-vertical"/>}</button>)}
+ {editing&&primary.map(id=>{const item=modules.find(m=>m.id===id);return <button key={id} type="button" data-mobile-module={id} onPointerDown={e=>down(e,id)} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onContextMenu={e=>e.preventDefault()} className={`nav-edit-item ${selected===id?'nav-dragging':''}`} onClick={()=>click(id)}><i className={`bi ${item.icon}`}/>{item.label}<i className="bi bi-grip-vertical"/></button>})}
+ {secondary.map(item=><button type="button" key={item.id} data-mobile-module={item.id} onPointerDown={e=>down(e,item.id)} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onContextMenu={e=>e.preventDefault()} className={selected===item.id?'nav-dragging':active===item.id?'active':''} onClick={()=>click(item.id)}><i className={`bi ${item.icon}`}/>{item.label}{editing&&<i className="bi bi-grip-vertical"/>}</button>)}
  {!editing&&<button type="button" onClick={onSignOut}><i className="bi bi-box-arrow-right"/>Sign out</button>}
  </div>}</div>
  {drag&&<div className="farm-nav-drag-ghost" aria-hidden="true" style={{left:drag.x,top:drag.y}}><i className={`bi ${modules.find(m=>m.id===drag.id)?.icon||''}`}/></div>}
