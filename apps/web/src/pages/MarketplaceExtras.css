@@ -29,3 +29,9 @@
  .market-shell .market-product-actions{gap:5px}
  .market-shell .market-product-actions .market-details-link,.market-shell .market-product-actions .market-add-btn{font-size:.75rem;padding:7px}
 }
+
+.market-shell .market-header nav a:not(.market-cart-link){background:#fff;color:#17221c;border-radius:999px;padding:8px 12px}
+.market-shell .market-header nav a:not(.market-cart-link):hover{color:#17221c;background:#eaf4ee}
+.market-shell .market-brand{color:#fff;text-decoration:none;display:flex;align-items:center;gap:8px}
+.market-brand-name{font-weight:800;line-height:1.1;font-size:clamp(.8rem,2vw,1.05rem)}
+@media(max-width:600px){.market-shell .market-header .market-brand img{width:36px;height:36px}.market-shell .market-header nav a:not(.market-cart-link){padding:7px 8px}.market-shell .market-header nav{gap:5px}.market-brand-name{max-width:75px}}
