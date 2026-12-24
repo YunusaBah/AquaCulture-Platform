@@ -56,7 +56,7 @@ function FarmWorkspace({session}){
  const [showPondForm,setShowPondForm]=useState(false)
  const [showProfileForm,setShowProfileForm]=useState(false)
  const [activeModule,setActiveModule]=useState('overview')
- const [sidebarCollapsed,setSidebarCollapsed]=useState(false)
+ const [sidebarCollapsed]=useState(false)
  const [mobileMoreOpen,setMobileMoreOpen]=useState(false)
  const [darkMode,setDarkMode]=useState(()=>localStorage.getItem('aquaculture-farm-theme')==='dark')
  const [notifications,setNotifications]=useState([]),[unreadCount,setUnreadCount]=useState(0),[notificationsOpen,setNotificationsOpen]=useState(false)
@@ -108,8 +108,6 @@ function FarmWorkspace({session}){
  const visibleModules=workspace?farmNavigation.filter(item=>canSeeFarmModule(item,workspace.membership.permissions||{},workspace.membership.role==='OWNER')):[]
  const mobilePrimary=['dashboard','feeding','stocking','reports'].map(id=>visibleModules.find(item=>item.id===id)).filter(Boolean)
  const mobileMore=visibleModules.filter(item=>!mobilePrimary.some(primary=>primary.id===item.id))
- const activeModuleItem=visibleModules.find(item=>item.id===activeModule)
- const activeModuleLabel=activeModuleItem?.label||'Operations overview'
  const selectModule=id=>{setActiveModule(id);setMobileMoreOpen(false);window.scrollTo({top:0,behavior:'smooth'})}
  const renderNavItem=item=><button key={item.id} type="button" className={`farm-nav-link ${activeModule===item.id?'active':''}`} onClick={()=>selectModule(item.id)} title={sidebarCollapsed?item.label:undefined} aria-current={activeModule===item.id?'page':undefined}><i className={`bi ${item.icon}`} aria-hidden="true"/><span>{item.label}</span></button>
  return <div className={`farm-shell ${sidebarCollapsed?'sidebar-collapsed':''}`}>
