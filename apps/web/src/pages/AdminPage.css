@@ -89,3 +89,5 @@
  .admin-mobile-nav button i{font-size:1.12rem}
  .admin-main,.admin-shell.sidebar-collapsed .admin-main{padding-bottom:88px}
 }
+
+.admin-brand-logo{display:block;flex:0 0 66px;width:66px;height:66px;object-fit:contain;background:#fff;border-radius:12px}.admin-auth-logo{display:flex;justify-content:center;margin:8px auto 18px}.admin-auth-logo img{width:150px;height:150px;object-fit:contain;background:#fff;border-radius:18px}
