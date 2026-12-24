@@ -412,13 +412,13 @@ html[data-farm-theme="dark"] .farm-shell{background:#14231d;color:#e5f1e9}html[d
 .farm-shell.sidebar-collapsed .farm-nav-link span,.farm-shell.sidebar-collapsed .farm-user-copy{display:none}
 .farm-shell.sidebar-collapsed .farm-nav-link i{font-size:1.2rem;flex-basis:24px}
 .farm-shell.sidebar-collapsed .farm-side-bottom{justify-content:center}
-.farm-dashboard-filters{display:grid;grid-template-columns:repeat(4,minmax(120px,1fr));gap:10px;align-items:end;max-width:100%;min-width:600px}
-.farm-dashboard-filters .farm-dashboard-filter-field{min-width:0}
+.farm-dashboard-filters{display:flex;gap:10px;align-items:end;width:100%;max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;padding-bottom:5px}
+.farm-dashboard-filters .farm-dashboard-filter-field{flex:1 0 132px;min-width:132px}
 .farm-dashboard-filters .form-label{white-space:nowrap}
 @media(max-width:767.98px){
  .farm-shell .farm-sidebar-toggle{display:none!important}
  .farm-shell .farm-topbar{margin-bottom:16px}
- .farm-dashboard-filters{min-width:600px}
+ .farm-dashboard-filters{min-width:0}
  .farm-dashboard-filters .farm-dashboard-filter-field .btn{white-space:nowrap}
 }
 @media(prefers-reduced-motion:no-preference){
