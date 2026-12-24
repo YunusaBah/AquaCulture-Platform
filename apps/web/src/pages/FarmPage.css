@@ -203,3 +203,156 @@
 html[data-farm-theme="dark"] .farm-shell{background:#14231d;color:#e5f1e9}html[data-farm-theme="dark"] .farm-main .farm-card,html[data-farm-theme="dark"] .farm-pond-card{background:#1b3026;border-color:#31503d;color:#e5f1e9}html[data-farm-theme="dark"] .farm-main .farm-page-heading p,html[data-farm-theme="dark"] .farm-main .text-secondary{color:#b3c7ba!important}
 @media(min-width:768px){.farm-mobile-brand{display:flex;color:#fff;font-size:.92rem}.farm-mobile-brand i{color:#baf0d9}.farm-topbar{gap:11px}}
 .farm-notification-wrap{position:relative}.farm-notification-button{position:relative}.farm-unread-badge{position:absolute;top:-5px;right:-5px;display:grid;place-items:center;min-width:19px;height:19px;padding:0 4px;border:2px solid #087a67;border-radius:20px;background:#e84a4a;color:#fff;font-size:.64rem;font-weight:800}.farm-notification-menu{position:absolute;z-index:100;top:calc(100% + 10px);right:0;width:min(360px,calc(100vw - 22px));max-height:min(70vh,520px);overflow:auto;border:1px solid #d8e5dc;border-radius:14px;background:#fff;color:#17352d;box-shadow:0 18px 50px #102b2030}.farm-notification-menu>header{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;padding:11px 14px;border-bottom:1px solid #e3ece5;background:#fff}.farm-notification-item{display:grid;width:100%;gap:4px;padding:12px 14px;border:0;border-bottom:1px solid #edf1ee;background:white;color:#244635;text-align:left}.farm-notification-item.unread{background:#eff8f1}.farm-notification-item span{font-size:.83rem}.farm-notification-item small{color:#6b8072}.farm-notification-empty{padding:18px;text-align:center;color:#687d70;font-size:.86rem}
+
+
+/* Forest-green workspace palette */
+.farm-shell{
+  --forest:#123d32;
+  --forest-soft:hwb(164 11% 65%);
+  --fern:#dcece4;
+  --leaf:#2e765d;
+  --farm-green:var(--forest);
+  --farm-green-2:var(--leaf);
+  --farm-muted:#64796f;
+  background:#f5f8f6;
+  color:#173b31;
+}
+.farm-sidebar{
+  background:var(--forest);
+  color:#fff;
+}
+.farm-side-caption{color:#a9c9bb}
+.farm-brand small,.farm-side-bottom small{color:#c3dcd1}
+.farm-nav-link{color:#e0eee8}
+.farm-nav-link:hover,.farm-nav-link.active{
+  background:#ffffff1c;
+  color:#fff;
+}
+.farm-nav-link.active{box-shadow:inset 3px 0 #a9d9c4}
+.farm-user-icon{background:var(--fern);color:var(--forest)}
+.farm-topbar{
+  background:var(--forest);
+  border-bottom:1px solid #ffffff24;
+  color:#fff;
+}
+.farm-mobile-brand,.farm-current-page{color:#fff}
+.farm-mobile-brand i{color:#b9dfcd}
+.farm-current-page i{color:#b9dfcd}
+.farm-sidebar-toggle{
+  border-color:#ffffff35;
+  background:#ffffff12;
+  color:#fff;
+}
+.farm-sidebar-toggle:hover{background:#ffffff24}
+.farm-topbar-role{
+  background:#ffffff19;
+  color:#e6f2ec;
+}
+.farm-topbar-action{
+  color:#fff;
+  border-color:#ffffff3b;
+  background:#ffffff12;
+}
+.farm-topbar-action:hover{background:#ffffff25;color:#fff}
+.farm-topbar-signout{
+  border-color:#ffffff3b;
+  color:#fff;
+  background:#ffffff12;
+}
+.farm-topbar-signout:hover{background:#ffffff25;color:#fff}
+.farm-mobile-nav{
+  border-top:1px solid #ffffff25;
+  background:var(--forest);
+  box-shadow:0 -8px 28px #102b221f;
+}
+.farm-mobile-nav-item{color:#c7ddd3}
+.farm-mobile-nav-item:hover{color:#fff;background:#ffffff12}
+.farm-mobile-nav-item.active{
+  color:#fff;
+  background:#ffffff20;
+  box-shadow:inset 0 2px #a9d9c4;
+}
+.farm-mobile-more-menu{
+  border-color:#d1e2d9;
+  background:#fff;
+}
+.farm-mobile-more-menu button{color:var(--forest)}
+.farm-mobile-more-menu button.active,.farm-mobile-more-menu button:hover{
+  background:var(--fern);
+  color:var(--forest);
+}
+
+/* Consistent forest-green action buttons throughout the farm workspace */
+.farm-shell .btn-primary,
+.farm-shell .btn-success,
+.farm-shell .farm-form-launch,
+.farm-shell .farm-operation-modal form .btn[type="submit"]{
+  border-color:var(--forest);
+  background:var(--forest);
+  color:#fff;
+}
+.farm-shell .btn-primary:hover,.farm-shell .btn-success:hover,
+.farm-shell .farm-form-launch:hover,
+.farm-shell .farm-operation-modal form .btn[type="submit"]:hover{
+  border-color:var(--leaf);
+  background:var(--leaf);
+  color:#fff;
+}
+.farm-shell .btn-outline-primary,.farm-shell .btn-outline-success{
+  border-color:var(--leaf);
+  color:var(--forest);
+}
+.farm-shell .btn-outline-primary:hover,.farm-shell .btn-outline-success:hover{
+  border-color:var(--forest);
+  background:var(--forest);
+  color:#fff;
+}
+.farm-shell .btn-link,.farm-shell a:not(.farm-brand):not(.farm-mobile-brand){color:var(--leaf)}
+.farm-shell .btn-link:hover,.farm-shell a:not(.farm-brand):not(.farm-mobile-brand):hover{color:var(--forest)}
+.farm-shell .form-control:focus,.farm-shell .form-select:focus{
+  border-color:var(--leaf);
+  box-shadow:0 0 0 .2rem #2e765d24;
+}
+
+/* Table column headers and row headers use the same palette */
+.farm-shell .table thead th,
+.farm-shell .farm-data-table thead th{
+  background:var(--forest);
+  color:#fff;
+  border-color:#2a594c;
+}
+.farm-shell .farm-data-table tbody th{
+  background:var(--fern);
+  color:var(--forest);
+  border-color:#c8ddd2;
+}
+.farm-shell .table tbody td,.farm-shell .table tbody th{
+  border-color:#dce9e2;
+}
+.farm-shell .table-striped>tbody>tr:nth-of-type(odd)>*{
+  --bs-table-bg-type:#f0f6f2;
+  color:inherit;
+}
+.farm-shell .table-hover>tbody>tr:hover>*{
+  --bs-table-bg-state:#e5f0e9;
+  color:inherit;
+}
+.farm-shell .farm-data-table td strong{color:var(--forest)}
+.farm-shell .farm-data-table details>summary{color:var(--leaf)}
+.farm-shell .farm-permission-editor{
+  border-color:#cfe0d6;
+  background:#f2f7f4;
+}
+.farm-shell .farm-card,.farm-shell .farm-metrics article,.farm-shell .farm-pond-card{
+  border-color:#dce9e2;
+}
+.farm-shell .farm-card-title h2,.farm-shell .farm-pond-card h3{color:var(--forest)}
+.farm-shell .farm-status,.farm-shell .setup-step{
+  background:var(--fern);
+  color:var(--forest);
+}
+.farm-shell .farm-shortcut{border-color:#d7e6dd;color:var(--forest)}
+.farm-shell .farm-shortcut>span,.farm-shell .pond-card-icon{
+  background:var(--fern);
+  color:var(--leaf);
+}
