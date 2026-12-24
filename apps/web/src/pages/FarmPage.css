@@ -424,3 +424,19 @@ html[data-farm-theme="dark"] .farm-shell{background:#14231d;color:#e5f1e9}html[d
 @media(prefers-reduced-motion:no-preference){
  .farm-shell .farm-sidebar,.farm-shell .farm-main{transition:width .18s ease,margin-left .18s ease}
 }
+
+/* Navigation rail stays fixed independently of the content. */
+.farm-shell .farm-brand{justify-content:center}
+.farm-shell .farm-brand-logo,.farm-shell .farm-mobile-brand img,.farm-auth-logo img{border-radius:50%;object-fit:cover;aspect-ratio:1}
+.farm-shell .farm-brand-logo{width:54px;height:54px}
+.farm-shell .farm-sidebar{height:100dvh}
+.farm-shell .farm-sidebar-scroll{flex:1;min-height:0}
+.farm-shell .farm-mobile-nav-item span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.farm-mobile-more-menu .nav-edit-hint{margin:4px 8px;font-size:.75rem;color:#52695d}
+.farm-mobile-more-menu .nav-edit-item{background:#dcece4;color:#123d32}
+.farm-mobile-more-menu .nav-edit-item i:last-child{margin-left:auto}
+.farm-mobile-more-menu [data-mobile-module],.farm-mobile-nav [data-mobile-module]{touch-action:none;user-select:none;-webkit-user-select:none}
+.farm-mobile-nav .nav-dragging{outline:2px dashed #2e765d;background:#dcece4}
+@media(min-width:768px){
+ .farm-shell .farm-sidebar{position:fixed;top:0;bottom:0;overflow:hidden}
+}
