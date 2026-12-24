@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase'
 import { apiClient } from '../lib/api.js'
 import { useSupabaseSession } from '../lib/use-supabase-session.js'
 import { useToast } from '../components/toast-context.js'
+import MobileFarmNav from '../components/MobileFarmNav.jsx'
 import './FarmPage.css'
 
 const FarmOperations=lazy(()=>import('./FarmOperations.jsx'))
@@ -13,22 +14,23 @@ const emptyPond={name:'',pondType:'',areaM2:'',capacity:'',waterSource:'',notes:
 
 const farmNavigation = [
   { id: 'dashboard', label: 'Home', icon: 'bi-house-door', group: 'WORKSPACE' },
-  { id: 'ponds', label: 'Ponds', icon: 'bi-water', group: 'FARM SETUP' },
-  { id: 'farm-settings', label: 'Farm settings', icon: 'bi-sliders', group: 'FARM SETUP', ownerOnly: true },
-  { id: 'species', label: 'Fish species', icon: 'bi-droplet-fill', group: 'PRODUCTION', permission: 'species.read' },
-  { id: 'stocking', label: 'Stocking', icon: 'bi-box-arrow-in-down', group: 'PRODUCTION', permission: 'stocking.read' },
-  { id: 'transfers', label: 'Transfer fish', icon: 'bi-arrow-left-right', group: 'PRODUCTION', permission: 'stocking.read' },
   { id: 'feeding', label: 'Feeding & inventory', icon: 'bi-basket2', group: 'PRODUCTION', permission: 'feeding.read' },
+  { id: 'ponds', label: 'Ponds', icon: 'bi-water', group: 'FARM SETUP' },
+  { id: 'stocking', label: 'Stocking', icon: 'bi-box-arrow-in-down', group: 'PRODUCTION', permission: 'stocking.read' },
+  { id: 'population', label: 'Population', icon: 'bi-bar-chart-line', group: 'PRODUCTION', permission: 'population.read' },
+  { id: 'harvest', label: 'Harvest', icon: 'bi-basket', group: 'PRODUCTION', permission: 'harvest.read' },
+  { id: 'mortality', label: 'Mortality', icon: 'bi-activity', group: 'PRODUCTION', permission: 'mortality.read' },
+  { id: 'transfers', label: 'Transfer fish', icon: 'bi-arrow-left-right', group: 'PRODUCTION', permission: 'stocking.read' },
   { id: 'water-quality', label: 'Water quality', icon: 'bi-droplet-half', group: 'WATER MANAGEMENT', permission: 'water_quality.read' },
   { id: 'water-management', label: 'Water changes', icon: 'bi-arrow-repeat', group: 'WATER MANAGEMENT', permission: 'water_quality.read' },
-  { id: 'mortality', label: 'Mortality', icon: 'bi-activity', group: 'PRODUCTION', permission: 'mortality.read' },
-  { id: 'harvest', label: 'Harvest', icon: 'bi-basket', group: 'PRODUCTION', permission: 'harvest.read' },
-  { id: 'population', label: 'Population', icon: 'bi-bar-chart-line', group: 'PRODUCTION', permission: 'population.read' },
+  { id: 'species', label: 'Fish species', icon: 'bi-droplet-fill', group: 'PRODUCTION', permission: 'species.read' },
   { id: 'costing', label: 'Production costing', icon: 'bi-cash-coin', group: 'FINANCE', permission: 'financial_reports.read' },
+  { id: 'marketplace', label: 'Marketplace Management', icon: 'bi-shop', group: 'WORKSPACE', permission: 'marketplace.manage' },
   { id: 'reports', label: 'Reports', icon: 'bi-file-earmark-bar-graph', group: 'INSIGHTS', permission: 'reports.read' },
   { id: 'staff', label: 'Staff & access', icon: 'bi-people', group: 'FARM SETUP', ownerOnly: true },
-  { id: 'marketplace', label: 'Marketplace Management', icon: 'bi-shop', group: 'WORKSPACE', permission: 'marketplace.manage' },
+  { id: 'farm-settings', label: 'Farm settings', icon: 'bi-sliders', group: 'FARM SETUP', ownerOnly: true },
 ]
+
 function canSeeFarmModule(item, permissions, isOwner) {
   if (item.ownerOnly) return isOwner
   if (!item.permission) return true
@@ -55,7 +57,6 @@ function FarmWorkspace({session}){
  const [showProfileForm,setShowProfileForm]=useState(false)
  const [activeModule,setActiveModule]=useState('dashboard')
  const [sidebarCollapsed,setSidebarCollapsed]=useState(false)
- const [mobileMoreOpen,setMobileMoreOpen]=useState(false)
  const [darkMode,setDarkMode]=useState(()=>localStorage.getItem('aquaculture-farm-theme')==='dark')
  const [notifications,setNotifications]=useState([]),[unreadCount,setUnreadCount]=useState(0),[notificationsOpen,setNotificationsOpen]=useState(false)
  const notificationWrapRef=useRef(null)
@@ -88,7 +89,7 @@ function FarmWorkspace({session}){
  const loadNotifications=useCallback(async(announce=false)=>{try{const data=await apiClient.get('/api/v1/marketplace/notifications');setNotifications(data.notifications||[]);setUnreadCount(Number(data.unreadCount||0))}catch{if(announce)notify('Notifications could not be refreshed.','warning')}},[notify])
  useEffect(()=>{if(!workspace)return undefined;const initial=window.setTimeout(()=>void loadNotifications(),0);const timer=window.setInterval(()=>void loadNotifications(),30000);return()=>{window.clearTimeout(initial);window.clearInterval(timer)}},[workspace,loadNotifications])
  useEffect(()=>{if(!notificationsOpen)return undefined;const close=event=>{if(!notificationWrapRef.current?.contains(event.target))setNotificationsOpen(false)};const escape=event=>{if(event.key==='Escape')setNotificationsOpen(false)};document.addEventListener('pointerdown',close);document.addEventListener('keydown',escape);return()=>{document.removeEventListener('pointerdown',close);document.removeEventListener('keydown',escape)}},[notificationsOpen])
- async function markNotificationRead(item){try{await apiClient.request(`/api/v1/marketplace/notifications/${item.id}/read`,{method:'PATCH',body:{}});setNotifications(rows=>rows.map(row=>row.id===item.id&&!row.read_at?{...row,read_at:new Date().toISOString()}:row));setUnreadCount(value=>Math.max(0,value-(item.read_at?0:1)))}catch(e){notify(e,'error')}finally{setNotificationsOpen(false);const kind=String(item.event_type||'').toLowerCase();const target=kind.includes('harvest')?'harvest':kind.includes('feed')?'feeding':kind.includes('stock')?'stocking':kind.includes('water')?'water-quality':'marketplace';setActiveModule(target);setMobileMoreOpen(false);window.scrollTo({top:0,behavior:'auto'})}}
+ async function markNotificationRead(item){try{await apiClient.request(`/api/v1/marketplace/notifications/${item.id}/read`,{method:'PATCH',body:{}});setNotifications(rows=>rows.map(row=>row.id===item.id&&!row.read_at?{...row,read_at:new Date().toISOString()}:row));setUnreadCount(value=>Math.max(0,value-(item.read_at?0:1)))}catch(e){notify(e,'error')}finally{setNotificationsOpen(false);const kind=String(item.event_type||'').toLowerCase();const target=kind.includes('harvest')?'harvest':kind.includes('feed')?'feeding':kind.includes('stock')?'stocking':kind.includes('water')?'water-quality':'marketplace';setActiveModule(target);window.scrollTo({top:0,behavior:'auto'})}}
  async function markAllNotificationsRead(){try{await apiClient.post('/api/v1/marketplace/notifications/read-all',{});const now=new Date().toISOString();setNotifications(rows=>rows.map(row=>({...row,read_at:row.read_at||now})));setUnreadCount(0)}catch(e){notify(e,'error')}}
 
  async function signIn(e){e.preventDefault();setBusy(true);setError('');try{const {error:authError}=await supabase.auth.signInWithPassword({email:email.trim(),password});if(authError)throw authError;setPassword('')}catch(e){setError(e.message||'Sign-in failed.')}finally{setBusy(false)}}
@@ -104,9 +105,7 @@ function FarmWorkspace({session}){
  if(!session)return <main className="farm-auth-shell"><form className="farm-auth-card" onSubmit={signIn}><a href="/" className="farm-back"><i className="bi bi-arrow-left me-2"/>AquaCulture</a><div className="farm-auth-logo"><img src="/aquaculture-logo.webp" alt="AquaCulture — Sustainable Seafood & Water Farming"/></div><h1>Farm workspace</h1><p className="text-secondary">Sign in using the account invitation sent to your email by the platform team or farm owner.</p>{error&&<div className="alert alert-danger">{error}</div>}<label className="form-label" htmlFor="farm-email">Email address</label><input id="farm-email" className="form-control mb-3" type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)}/><label className="form-label" htmlFor="farm-password">Password</label><input id="farm-password" className="form-control mb-4" type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)}/><button className="btn btn-success w-100 rounded-pill py-2" disabled={busy}>{busy?'Signing in…':'Sign in to your farm'}</button><button type="button" className="btn btn-link w-100 mt-2 text-success text-decoration-none" onClick={()=>void sendPasswordSetup()} disabled={passwordSetupBusy}>{passwordSetupBusy?'Sending secure link…':'Create or reset my password'}</button>{passwordSetupNotice&&<div className="alert alert-success mt-2 mb-0 small" role="status">{passwordSetupNotice}</div>}<p className="small text-secondary mt-3 mb-0">Use the email address that received your farm invitation. The secure link lets you create your first password or reset an existing one.</p></form></main>
 
  const visibleModules=workspace?farmNavigation.filter(item=>canSeeFarmModule(item,workspace.membership.permissions||{},workspace.membership.role==='OWNER')):[]
- const mobilePrimary=['dashboard','feeding','stocking','reports'].map(id=>visibleModules.find(item=>item.id===id)).filter(Boolean)
- const mobileMore=visibleModules.filter(item=>!mobilePrimary.some(primary=>primary.id===item.id))
- const selectModule=id=>{setActiveModule(id);setMobileMoreOpen(false);window.scrollTo({top:0,behavior:'smooth'})}
+ const selectModule=id=>{setActiveModule(id);window.scrollTo({top:0,behavior:'smooth'})}
  const renderNavItem=item=><button key={item.id} type="button" className={`farm-nav-link ${activeModule===item.id?'active':''}`} onClick={()=>selectModule(item.id)} title={sidebarCollapsed?item.label:undefined} aria-label={item.label} aria-current={activeModule===item.id?'page':undefined}><i className={`bi ${item.icon}`} aria-hidden="true"/><span>{item.label}</span></button>
  return <div className={`farm-shell ${sidebarCollapsed?'sidebar-collapsed':''}`}>
  <aside className="farm-sidebar" aria-label="Farm workspace navigation">
@@ -143,10 +142,7 @@ function FarmWorkspace({session}){
    {!['overview','ponds','farm-settings','dashboard','marketplace'].includes(activeModule)&&<FarmOperations ponds={ponds} permissions={workspace.membership.permissions} isOwner={workspace.membership.role==='OWNER'} activeModule={activeModule} onModuleChange={selectModule}/>}
   </>}
  </main>
- <nav className="farm-mobile-nav" aria-label="Mobile farm navigation">
-  {mobilePrimary.map(item=><button type="button" key={item.id} className={`farm-mobile-nav-item ${activeModule===item.id?'active':''}`} onClick={()=>selectModule(item.id)}><i className={`bi ${item.icon}`}/><span>{item.id==='dashboard'?'Home':item.id==='stocking'?'Production':item.label}</span></button>)}
-  <div className="farm-mobile-more-wrap"><button type="button" className={`farm-mobile-nav-item ${mobileMoreOpen?'active':''}`} onClick={()=>setMobileMoreOpen(value=>!value)} aria-expanded={mobileMoreOpen}><i className="bi bi-three-dots"/><span>More</span></button>{mobileMoreOpen&&<div className="farm-mobile-more-menu">{mobileMore.map(item=><button type="button" key={item.id} className={activeModule===item.id?'active':''} onClick={()=>selectModule(item.id)}><i className={`bi ${item.icon}`}/>{item.label}</button>)}<button type="button" onClick={signOut}><i className="bi bi-box-arrow-right"/>Sign out</button></div>}</div>
- </nav>
+ <MobileFarmNav key={userId} modules={visibleModules} active={activeModule} onSelect={selectModule} onSignOut={signOut}/>
 </div>
 }
 function FarmPage(){
