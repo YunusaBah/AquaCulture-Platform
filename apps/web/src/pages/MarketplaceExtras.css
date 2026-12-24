@@ -35,3 +35,8 @@
 .market-shell .market-brand{color:#fff;text-decoration:none;display:flex;align-items:center;gap:8px}
 .market-brand-name{font-weight:800;line-height:1.1;font-size:clamp(.8rem,2vw,1.05rem)}
 @media(max-width:600px){.market-shell .market-header .market-brand img{width:36px;height:36px}.market-shell .market-header nav a:not(.market-cart-link){padding:7px 8px}.market-shell .market-header nav{gap:5px}.market-brand-name{max-width:75px}}
+
+.market-shell .market-cart-link{background:transparent;color:#fff;border:1px solid #dcece4;white-space:nowrap}
+.market-cart-overlay{position:fixed;inset:0;z-index:1100;display:flex;align-items:center;justify-content:center;background:#0b241c88;padding:14px;overscroll-behavior:contain}
+.market-cart-overlay .market-page-content{width:min(100%,850px);max-height:85dvh;overflow:auto;overscroll-behavior:contain;margin:0;padding:24px;background:white;border-radius:18px}
+.market-cart-close{position:absolute;top:5%;right:max(5%,20px);z-index:1;border:0;border-radius:50%;width:40px;height:40px;background:white;color:#17352d;font-size:1.6rem}
