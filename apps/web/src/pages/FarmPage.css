@@ -395,3 +395,32 @@ html[data-farm-theme="dark"] .farm-shell{background:#14231d;color:#e5f1e9}html[d
 .farm-table-pagination>div{display:flex;align-items:center;gap:10px}.farm-table-pagination span{font-size:.78rem;font-weight:700}
 @keyframes farm-form-in{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
 .farm-operation-modal form{animation:farm-form-in .18s ease-out}.farm-operation-modal .form-control,.farm-operation-modal .form-select{min-height:44px}
+
+
+/* Home navigation and desktop icon-rail sidebar */
+.farm-shell .farm-sidebar-toggle{display:grid!important;flex:0 0 38px;place-items:center;width:38px;height:38px;border:1px solid #dcece4;border-radius:10px;background:#dcece4;color:#123d32}
+.farm-shell .farm-sidebar-toggle:hover{background:#fff;color:#123d32}
+.farm-shell .farm-sidebar-scroll{min-height:0;overflow-y:auto;overflow-x:hidden;margin-top:20px}
+.farm-shell .farm-flat-navigation{display:flex;flex-direction:column;gap:4px}
+.farm-shell .farm-side-bottom{border-top:0;padding-top:12px}
+.farm-shell .farm-topbar{margin-bottom:22px}
+.farm-shell.sidebar-collapsed .farm-sidebar{width:78px;padding:18px 12px}
+.farm-shell.sidebar-collapsed .farm-main{margin-left:78px}
+.farm-shell.sidebar-collapsed .farm-brand{justify-content:center}
+.farm-shell.sidebar-collapsed .farm-brand-logo{width:48px;height:48px;flex-basis:48px}
+.farm-shell.sidebar-collapsed .farm-nav-link{justify-content:center;min-height:46px;padding:9px 0}
+.farm-shell.sidebar-collapsed .farm-nav-link span,.farm-shell.sidebar-collapsed .farm-user-copy{display:none}
+.farm-shell.sidebar-collapsed .farm-nav-link i{font-size:1.2rem;flex-basis:24px}
+.farm-shell.sidebar-collapsed .farm-side-bottom{justify-content:center}
+.farm-dashboard-filters{display:flex;gap:10px;align-items:end;width:100%;max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;padding-bottom:5px}
+.farm-dashboard-filters .farm-dashboard-filter-field{flex:1 0 132px;min-width:132px}
+.farm-dashboard-filters .form-label{white-space:nowrap}
+@media(max-width:767.98px){
+ .farm-shell .farm-sidebar-toggle{display:none!important}
+ .farm-shell .farm-topbar{margin-bottom:16px}
+ .farm-dashboard-filters{min-width:0}
+ .farm-dashboard-filters .farm-dashboard-filter-field .btn{white-space:nowrap}
+}
+@media(prefers-reduced-motion:no-preference){
+ .farm-shell .farm-sidebar,.farm-shell .farm-main{transition:width .18s ease,margin-left .18s ease}
+}
