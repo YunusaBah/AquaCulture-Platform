@@ -20,3 +20,5 @@
  .cinematic-nav .cinematic-signin{flex:1;padding:7px 6px;font-size:.72rem}
  .story-side .story-flow{padding-top:5px}
 }
+
+@media(max-width:760px){.cinematic-nav .cinematic-brand>span.cinematic-brand-copy{display:flex}}
