@@ -25,6 +25,7 @@ const farmNavigation = [
   { id: 'water-management', label: 'Water changes', icon: 'bi-arrow-repeat', group: 'WATER MANAGEMENT', permission: 'water_quality.read' },
   { id: 'species', label: 'Fish species', icon: 'bi-droplet-fill', group: 'PRODUCTION', permission: 'species.read' },
   { id: 'costing', label: 'Production costing', icon: 'bi-cash-coin', group: 'FINANCE', permission: 'financial_reports.read' },
+  { id: 'finance', label: 'Cash finances', icon: 'bi-wallet2', group: 'FINANCE', permission: 'cash_transactions.read' },
   { id: 'marketplace', label: 'Marketplace Management', icon: 'bi-shop', group: 'WORKSPACE', permission: 'marketplace.manage' },
   { id: 'reports', label: 'Reports', icon: 'bi-file-earmark-bar-graph', group: 'INSIGHTS', permission: 'reports.read' },
   { id: 'staff', label: 'Staff & access', icon: 'bi-people', group: 'FARM SETUP', ownerOnly: true },
@@ -35,7 +36,7 @@ function canSeeFarmModule(item, permissions, isOwner) {
   if (item.ownerOnly) return isOwner
   if (!item.permission) return true
   if (isOwner || permissions[item.permission] === true) return true
-  if (item.permission.endsWith('.read') && permissions['reports.read'] === true) return true
+  if (item.permission.endsWith('.read') && !['financial_reports.read','cash_transactions.read'].includes(item.permission) && permissions['reports.read'] === true) return true
   return ['stocking.read','feeding.read','mortality.read','harvest.read','population.read'].includes(item.permission) && permissions['financial_reports.read'] === true
 }
 
