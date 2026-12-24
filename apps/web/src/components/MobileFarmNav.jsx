@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/refs -- Gesture refs are read only in pointer handlers and effects. */
 import { useEffect, useRef, useState } from 'react'
 
 const key='aquaculture-mobile-navigation-v1'
