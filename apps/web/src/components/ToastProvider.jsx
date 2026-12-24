@@ -3,7 +3,7 @@ import { ToastContext } from './toast-context.js'
 import { toastAccessibility } from './toast-accessibility.js'
 import './ToastProvider.css'
 
-const durations = { success: 4500, error: 7000, warning: 6000, info: 4500, network: 7000, validation: 7000, authentication: 7000 }
+const durations = { success: 2000, error: 2000, warning: 2000, info: 2000, network: 2000, validation: 2000, authentication: 2000 }
 function safeMessage(error, fallback = 'The request could not be completed.') {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'No internet connection. Your information has not been submitted.'
   const message = typeof error === 'string' ? error : error?.message
