@@ -358,3 +358,40 @@ html[data-farm-theme="dark"] .farm-shell{background:#14231d;color:#e5f1e9}html[d
 }
 
 .farm-brand{min-width:0}.farm-brand-logo{display:block;flex:0 0 66px;width:66px;height:66px;object-fit:contain;background:#fff;border-radius:12px}.farm-shell.sidebar-collapsed .farm-brand-logo{width:48px;height:48px;flex-basis:48px}.farm-auth-logo{display:flex;justify-content:center;margin:8px auto 18px}.farm-auth-logo img{width:150px;height:150px;object-fit:contain;background:#fff;border-radius:18px}.farm-mobile-brand img{width:42px;height:42px;object-fit:contain;background:#fff;border-radius:8px}
+
+/* Compact forest-green workspace header and responsive notifications */
+.farm-topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px;min-height:76px;padding:8px 18px;background:#123d32;color:#fff;border:0;border-radius:16px;box-shadow:0 8px 22px #123d3218}
+.farm-mobile-brand{display:flex;align-items:center;gap:12px;min-width:0;color:#fff;font-weight:800;font-size:1rem}
+.farm-mobile-brand img{width:58px;height:58px;flex:0 0 58px;object-fit:cover;object-position:center;border-radius:50%;background:#fff;border:2px solid #dcece4}
+.farm-mobile-brand span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.farm-topbar-spacer{flex:1}
+.farm-topbar-action,.farm-topbar-signout{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;padding:0;border:1px solid #dcece4;border-radius:12px;background:#dcece4;color:#123d32;font-size:1.1rem}
+.farm-topbar-action:hover,.farm-topbar-signout:hover{background:#fff;color:#123d32;border-color:#fff}
+.farm-notification-wrap{position:relative;display:flex;align-items:center}
+.farm-notification-menu{position:absolute;right:0;top:calc(100% + 10px);width:min(360px,calc(100vw - 28px));max-height:min(430px,calc(100dvh - 110px));overflow:auto;z-index:60;padding:0 12px 8px;border:1px solid #dcece4;border-radius:14px;background:#fff;color:#17352d;box-shadow:0 18px 48px #102e2530}
+.farm-notification-menu>header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 2px;background:#fff;border-bottom:1px solid #dcece4}
+.farm-notification-item{display:flex;width:100%;flex-direction:column;gap:3px;padding:9px 4px;text-align:left;border:0;border-bottom:1px solid #dcece4;border-radius:0;background:#fff;color:#17352d}
+.farm-notification-item:last-child{border-bottom:0}
+.farm-notification-item strong{font-size:.84rem;line-height:1.25}
+.farm-notification-item span{font-size:.78rem;line-height:1.35;color:#476257}
+.farm-notification-item small{font-size:.68rem;color:#72877c}
+.farm-notification-item.unread{background:#f2f8f4}
+.farm-notification-item:hover{background:#e7f2eb}
+.farm-sidebar-toggle,.farm-current-page,.farm-topbar-role{display:none!important}
+.farm-page-heading{display:none!important}
+.farm-shell .btn-success,.farm-shell .btn-primary{background:#123d32!important;border-color:#123d32!important;color:#fff!important}
+.farm-shell .btn-success:hover,.farm-shell .btn-primary:hover{background:#2e765d!important;border-color:#2e765d!important;color:#fff!important}
+.farm-shell .btn-outline-success{border-color:#2e765d!important;color:#123d32!important;background:#fff!important}
+.farm-shell .btn-outline-success:hover{background:#dcece4!important;color:#123d32!important}
+.farm-shell .btn-outline-danger,.farm-shell .btn-outline-secondary{color:#123d32!important;background:#fff!important;border-color:#9bb8aa!important}
+.farm-shell .table thead th,.farm-shell .farm-data-table thead th{background:#dcece4!important;color:#123d32!important;border-color:#c4ddd0!important}
+.farm-shell .table tbody th{background:#eaf4ee!important;color:#123d32!important}
+.farm-shell .farm-data-table td:last-child .btn,.farm-shell td .d-flex .btn{padding:.22rem .42rem;font-size:.72rem;line-height:1.2;white-space:nowrap}
+.farm-shell{min-width:0;overflow-x:hidden}.farm-main{min-width:0;max-width:none}.farm-shell .table-responsive{max-width:100%;overflow-x:auto}
+@media(max-width:767.98px){.farm-topbar{min-height:64px;padding:6px 10px;border-radius:12px;gap:8px}.farm-mobile-brand img{width:48px;height:48px;flex-basis:48px}.farm-mobile-brand{font-size:.88rem;gap:8px}.farm-topbar-action,.farm-topbar-signout{width:38px;height:38px;flex-basis:38px}.farm-notification-menu{position:fixed;top:72px;right:10px;width:min(360px,calc(100vw - 20px));max-height:calc(100dvh - 100px)}.farm-main{width:100%;padding:14px 12px 92px}.farm-shell .farm-card-title{align-items:flex-start;gap:10px}.farm-shell .farm-card-title h2{font-size:1.12rem}}
+.feed-stock-indicator{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid #c4ddd0;border-radius:12px;background:#eef6f1;color:#123d32}
+.feed-stock-indicator span{font-size:.82rem;color:#476257}.feed-stock-indicator strong{font-size:1rem;color:#123d32}
+.farm-table-pagination{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 2px;color:#476257}
+.farm-table-pagination>div{display:flex;align-items:center;gap:10px}.farm-table-pagination span{font-size:.78rem;font-weight:700}
+@keyframes farm-form-in{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
+.farm-operation-modal form{animation:farm-form-in .18s ease-out}.farm-operation-modal .form-control,.farm-operation-modal .form-select{min-height:44px}

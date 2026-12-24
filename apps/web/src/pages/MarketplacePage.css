@@ -3,3 +3,12 @@
 .market-report-form{width:100%;margin-top:12px;padding-top:14px;border-top:1px solid #dce8df}.market-report-form label{display:grid;gap:7px;color:#496253;font-size:.8rem;font-weight:700}.market-report-form textarea{min-height:78px;padding:10px;border:1px solid #d3e1d6;border-radius:9px;resize:vertical;font:inherit;font-weight:400}.market-report-form button{margin-top:8px}
 .market-cart-link{position:relative;background:#178451;color:#fff!important;border-color:#178451;font-weight:800;box-shadow:0 4px 14px #17845130;animation:market-cart-hop 2.8s ease-in-out infinite}.market-cart-link b{background:#fff;color:#17683e;font-variant-numeric:tabular-nums}.market-product-image img,.market-detail-photo img{object-fit:contain!important;background:#f0f5f1}.market-product-image{background:#f0f5f1}.market-orders-table{border:1px solid #e0e9e1;border-radius:12px;background:#fff}.market-orders-table table{min-width:900px;margin:0}.market-orders-table th{white-space:nowrap}.market-detail-photo{display:grid;place-items:center;background:#f0f5f1}.market-detail-photo img{max-width:100%;max-height:100%;width:100%;height:100%}@keyframes market-cart-hop{0%,90%,100%{transform:translateY(0)}94%{transform:translateY(-3px)}97%{transform:translateY(0)}}@media(prefers-reduced-motion:reduce){.market-cart-link{animation:none}}
 @media(max-width:700px){.market-orders-table{overflow-x:auto}.market-product-image{height:150px}.market-detail-photo{min-height:260px}.market-cart-link{padding:8px 10px}}
+
+.market-product-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px}
+.market-add-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 11px;border:1px solid #123d32;border-radius:9px;background:#123d32;color:#fff;font-size:.76rem;font-weight:800;white-space:nowrap;transition:transform .18s ease,background .18s ease}
+.market-add-btn:hover{background:#2e765d;border-color:#2e765d;color:#fff;transform:translateY(-2px)}
+.market-add-btn:disabled{opacity:.45;cursor:not-allowed}
+.market-product-fly{animation:market-product-fly .62s cubic-bezier(.2,.8,.2,1)}
+.market-cart-pulse{animation:market-cart-pulse .62s ease}
+@keyframes market-product-fly{0%{transform:scale(1)}35%{transform:translateY(-12px) scale(1.035)}70%{transform:translate(10px,-6px) scale(.97)}100%{transform:scale(1)}}
+@keyframes market-cart-pulse{0%,100%{transform:scale(1)}35%{transform:scale(1.16) rotate(-5deg)}70%{transform:scale(.96)}}
