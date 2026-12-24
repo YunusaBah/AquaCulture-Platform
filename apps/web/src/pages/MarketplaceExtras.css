@@ -29,3 +29,10 @@
  .market-shell .market-product-actions{gap:5px}
  .market-shell .market-product-actions .market-details-link,.market-shell .market-product-actions .market-add-btn{font-size:.75rem;padding:7px}
 }
+
+
+/* The flying product is rendered in the document viewport, outside clipped product cards. */
+.market-fly-to-cart{contain:layout paint;border:2px solid #e0eee5}
+.market-fly-to-cart img{width:100%;height:100%;object-fit:cover;display:block}
+.market-fly-to-cart-icon{display:grid;place-items:center;width:100%;height:100%;font-size:2.2rem;color:#176c43;background:linear-gradient(145deg,#e5f6e9,#c5e5d2)}
+@media(prefers-reduced-motion:reduce){.market-fly-to-cart{display:none!important}}
