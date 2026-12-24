@@ -456,3 +456,11 @@ html[data-farm-theme="dark"] .farm-shell{background:#14231d;color:#e5f1e9}html[d
 .farm-mobile-more-menu>button{flex:0 0 auto}
 .farm-order-highlight>td{background:#d5f3ae!important;box-shadow:inset 0 2px #74a52c,inset 0 -2px #74a52c;color:#17352d!important}
 @media(max-width:767.98px){.farm-shell .farm-sidebar{border-radius:0}.farm-shell .farm-mobile-brand{max-width:58%}.farm-topbar-brand-copy strong{font-size:.83rem}.farm-topbar-brand-copy small{font-size:.7rem}}
+
+/* Allow native vertical scrolling in More; drag handles remain available in edit mode. */
+@media(max-width:767.98px){
+ .farm-shell .farm-mobile-nav{position:fixed;inset:auto 0 0;z-index:100;touch-action:manipulation}
+ .farm-shell .farm-mobile-more-menu{position:fixed;right:12px;bottom:calc(78px + env(safe-area-inset-bottom,0px));max-height:min(65dvh,480px);overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+ .farm-shell .farm-mobile-more-menu [data-mobile-module]{touch-action:pan-y}
+ .farm-shell .farm-mobile-more-menu .nav-edit-item{touch-action:none}
+}
