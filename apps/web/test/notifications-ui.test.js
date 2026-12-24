@@ -66,6 +66,17 @@ test('farm cash finance view labels cash movement, supports reversals and keeps 
   assert.match(migration, /private\.has_farm_cash_permission/)
 })
 
+test('farm notifications preserve module navigation and focus marketplace orders briefly', () => {
+  const farm = source('pages/FarmPage.jsx')
+  const marketplace = source('pages/FarmMarketplace.jsx')
+  const styles = source('pages/FarmPage.css')
+  for (const module of ['harvest', 'feeding', 'stocking', 'water-quality']) assert.ok(farm.includes(`?'${module}'`))
+  assert.match(farm, /setFocusedOrder\(\{id:item\.entity_id,at:Date\.now\(\)\}\)/)
+  assert.match(marketplace, /scrollIntoView\(\{behavior:'smooth',block:'center'/)
+  assert.match(marketplace, /setTimeout\(\(\)=>setHighlightedOrder\(null\),3000\)/)
+  assert.match(styles, /\.farm-order-highlight>td/)
+})
+
 test('customer email verification, guest cart persistence and existing listing image actions are retained', () => {
   const market = source('pages/MarketplacePage.jsx')
   const callback = source('pages/AuthCallbackPage.jsx')

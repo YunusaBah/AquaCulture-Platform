@@ -1,2 +1,24 @@
 .flow-secondary{display:inline-block;margin:25px 0 0 14px;color:#b5e8fa;text-decoration:underline;text-decoration-color:#ffffff65;text-underline-offset:4px;font-size:.88rem}.flow-secondary:hover{color:#fff}body:has(.cinematic-hero) .site-shell main>section#platform:target{display:block;position:fixed;z-index:20;inset:0;overflow:auto;background:#f7fbf7;padding:20px 12px!important}.site-shell main>section#platform:target .container{padding-top:24px!important}.cinematic-signin:focus-visible,.btn-story-primary:focus-visible,.flow-secondary:focus-visible{outline:3px solid #9ce7ff;outline-offset:4px}
 @media(max-width:760px){.flow-secondary{margin:10px 0 0 8px;font-size:.68rem}.flow-copy .btn-story-primary{margin-top:10px}}
+
+/* Full-width landing navigation, independent of the split hero columns. */
+.site-shell .cinematic-hero>.cinematic-nav{position:fixed;inset:0 0 auto;z-index:10;display:flex;align-items:center;justify-content:space-between;width:100%;padding:10px clamp(16px,4vw,64px);background:rgba(5,28,39,.94);backdrop-filter:blur(12px);border-bottom:1px solid #b5e8fa45;gap:14px}
+.cinematic-nav .cinematic-brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:#fff;min-width:0}
+.cinematic-nav .aquaculture-logo-cinematic{width:clamp(48px,5vw,72px);height:clamp(48px,5vw,72px);border-radius:50%;object-fit:cover;flex-shrink:0}
+.cinematic-nav .cinematic-brand-copy{display:flex;flex-direction:column;align-items:flex-start;line-height:1.2;white-space:nowrap}
+.cinematic-brand-copy strong{font-size:clamp(1rem,2vw,1.45rem);color:#fff}.cinematic-brand-copy sub{font-size:.55em;bottom:-.15em;color:#a6eaff}.cinematic-brand-copy small{font-size:clamp(.65rem,1.2vw,.9rem);color:#c5e8e5;font-weight:500}
+.cinematic-nav .cinematic-nav-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:nowrap}
+.cinematic-nav .cinematic-signin{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 18px;border:1px solid #b9e9e7a0;border-radius:999px;background:#ffffff12;color:#fff;font-weight:700;font-size:.9rem;text-decoration:none}
+.cinematic-nav .cinematic-signin:hover{background:#ffffff2b}.cinematic-nav .admin-signin{background:#70d6a2;color:#073c2b;border-color:#70d6a2}
+.story-side .story-flow{padding-top:90px}
+@media(max-width:760px){
+ .site-shell .cinematic-hero>.cinematic-nav{flex-wrap:wrap;justify-content:center;padding:8px 12px;gap:7px}
+ .cinematic-nav .cinematic-brand{margin-right:auto;gap:8px}
+ .cinematic-nav .aquaculture-logo-cinematic{width:42px;height:42px}
+ .cinematic-nav .cinematic-brand-copy{display:flex}.cinematic-brand-copy strong{font-size:.98rem}.cinematic-brand-copy small{font-size:.64rem}
+ .cinematic-nav .cinematic-nav-actions{width:100%;justify-content:space-between;gap:6px}
+ .cinematic-nav .cinematic-signin{flex:1;padding:7px 6px;font-size:.72rem}
+ .story-side .story-flow{padding-top:5px}
+}
+
+@media(max-width:760px){.cinematic-nav .cinematic-brand>span.cinematic-brand-copy{display:flex}}
