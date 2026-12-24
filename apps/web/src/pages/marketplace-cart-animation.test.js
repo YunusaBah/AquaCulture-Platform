@@ -28,8 +28,8 @@ test('handles sources and cart targets after the page has been scrolled', () => 
     { left: 18, top: -120, width: 340, height: 150 },
     { left: 260, top: 4, width: 90, height: 50 },
   )
-  assert.equal(delta.x, 116)
-  assert.equal(delta.y, 139)
+  assert.equal(delta.x, 117)
+  assert.equal(delta.y, 74)
 })
 
 test('rejects missing or zero-sized geometry instead of creating broken animation coordinates', () => {
