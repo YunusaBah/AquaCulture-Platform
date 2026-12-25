@@ -3,7 +3,7 @@ begin;
 create table public.customer_profiles (
   user_id uuid primary key references auth.users(id) on delete cascade,
   full_name text not null check (char_length(btrim(full_name)) between 2 and 120),
-  phone text not null check (phone ~ '^\+[1-9][0-9]{7,14}$'),
+  phone text not null check (phone ~ '^\+220[0-9]{9}$'),
   delivery_address text check (delivery_address is null or char_length(delivery_address) <= 500),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -27,14 +27,12 @@ as $$
 declare
  uid uuid:=auth.uid(); line jsonb; listing public.marketplace_listings%rowtype;
  v_checkout_id uuid; farm_order_id uuid; qty numeric; line_fee numeric;
- customer public.customer_profiles%rowtype; is_verified boolean;
+ customer public.customer_profiles%rowtype;
  made jsonb:='[]'::jsonb; requested_count integer:=0;
 begin
  if uid is null then raise exception 'Authentication required' using errcode='28000'; end if;
- select (u.email_confirmed_at is not null) into is_verified from auth.users u where u.id=uid;
- if not coalesce(is_verified,false) then raise exception 'Email verification required' using errcode='42501'; end if;
  select * into customer from public.customer_profiles where user_id=uid;
- if not found or customer.phone !~ '^\+[1-9][0-9]{7,14}$' then raise exception 'Customer profile required' using errcode='23514'; end if;
+ if not found or customer.phone !~ '^\+220[0-9]{9}$' then raise exception 'Customer profile required' using errcode='23514'; end if;
  if p_idempotency_key is null or p_fulfilment is null or p_fulfilment not in ('COLLECTION','DELIVERY') or p_delivery_notes is not null and char_length(p_delivery_notes)>500 or p_items is null or jsonb_typeof(p_items)<>'array' or jsonb_array_length(p_items) not between 1 and 20 then raise exception 'Invalid checkout' using errcode='22023'; end if;
  select c.id into v_checkout_id from public.marketplace_checkouts c where c.customer_id=uid and c.idempotency_key=p_idempotency_key;
  if v_checkout_id is not null then return jsonb_build_object('checkoutId',v_checkout_id,'duplicate',true); end if;
