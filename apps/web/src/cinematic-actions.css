@@ -22,3 +22,10 @@
 }
 
 @media(max-width:760px){.cinematic-nav .cinematic-brand>span.cinematic-brand-copy{display:flex}}
+
+/* Keep all three actions on a single row, including narrow screens. */
+@media(max-width:760px){
+ .site-shell .cinematic-hero>.cinematic-nav{flex-direction:column;align-items:stretch;flex-wrap:nowrap}
+ .cinematic-nav .cinematic-nav-actions{display:flex;flex-wrap:nowrap;gap:6px;width:100%}
+ .cinematic-nav .cinematic-signin{flex:1;white-space:nowrap;min-width:0;padding:8px 4px;font-size:clamp(.68rem,3vw,.85rem)}
+}
