@@ -19,7 +19,11 @@ select ok(position('for update' in lower(pg_get_functiondef('public.marketplace_
 
 select ok((select relrowsecurity from pg_class where oid='public.customer_profiles'::regclass),'customer profiles have RLS');
 select is((select count(*)::integer from pg_policies where schemaname='public' and tablename='customer_profiles' and policyname in ('customer_profiles_self_read','customer_profiles_self_insert','customer_profiles_self_update')),3,'customer profiles have owner-scoped policies');
-select ok(position('email_confirmed_at' in pg_get_functiondef('public.marketplace_submit_checkout(uuid,text,text,jsonb)'::regprocedure))>0 and position('delivery_address' in pg_get_functiondef('public.marketplace_submit_checkout(uuid,text,text,jsonb)'::regprocedure))>0,'checkout requires verified email and snapshots customer delivery contact');
+select ok(position('email_confirmed_at' in pg_get_functiondef('public.marketplace_submit_checkout(uuid,text,text,jsonb)'::regprocedure))=0 and position('delivery_address' in pg_get_functiondef('public.marketplace_submit_checkout(uuid,text,text,jsonb)'::regprocedure))>0 and position('^\\+220[0-9]{9}
+
+select * from finish();
+rollback;
+ in pg_get_functiondef('public.marketplace_submit_checkout(uuid,text,text,jsonb)'::regprocedure))>0,'checkout does not require email verification, validates Gambian phone and snapshots customer delivery contact');
 
 select * from finish();
 rollback;
