@@ -40,3 +40,14 @@
 .market-cart-overlay{position:fixed;inset:0;z-index:1100;display:flex;align-items:center;justify-content:center;background:#0b241c88;padding:14px;overscroll-behavior:contain}
 .market-cart-overlay .market-page-content{width:min(100%,850px);max-height:85dvh;overflow:auto;overscroll-behavior:contain;margin:0;padding:24px;background:white;border-radius:18px}
 .market-cart-close{position:absolute;top:5%;right:max(5%,20px);z-index:1;border:0;border-radius:50%;width:40px;height:40px;background:white;color:#17352d;font-size:1.6rem}
+
+.market-account-overlay{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;padding:18px;background:rgba(7,25,20,.68);backdrop-filter:blur(5px)}
+.market-account-dialog{position:relative;width:min(100%,520px);max-height:min(90dvh,860px);overflow-y:auto;margin:0;padding:30px 24px 24px;border-radius:20px;background:#fff;box-shadow:0 24px 80px rgba(0,0,0,.28)}
+.market-account-dialog>.market-cart-close{position:absolute;top:12px;right:14px;z-index:2}
+.market-account-dialog h1{padding-right:34px}
+.market-account-dialog label{display:grid;gap:7px;margin:12px 0;font-weight:650}
+.market-account-dialog input{width:100%;min-height:46px;padding:10px 12px;border:1px solid #cad8cf;border-radius:10px;font-size:16px}
+.market-cart-overlay{position:fixed;inset:0;z-index:1100;overflow-y:auto;overscroll-behavior:contain;padding:24px 14px;background:rgba(7,25,20,.68);backdrop-filter:blur(5px)}
+.market-cart-overlay .market-page-content{width:min(100%,980px);margin:24px auto;padding:clamp(18px,4vw,36px);border-radius:20px;background:#fff}
+.market-cart-close{position:fixed;top:18px;right:18px;z-index:1102;width:42px;height:42px;border:0;border-radius:50%;background:#fff;color:#153c30;font-size:28px;line-height:1;box-shadow:0 4px 20px rgba(0,0,0,.2)}
+@media(max-width:640px){.market-account-overlay{padding:10px}.market-account-dialog{max-height:94dvh;padding:26px 18px 20px}.market-cart-overlay{padding:12px 8px}.market-cart-overlay .market-page-content{margin:46px auto 12px;padding:18px 12px}}
