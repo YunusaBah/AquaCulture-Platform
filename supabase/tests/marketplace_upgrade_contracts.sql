@@ -23,7 +23,7 @@ select ok(position('email_confirmed_at' in pg_get_functiondef('public.marketplac
 
 select * from finish();
 rollback;
- in pg_get_functiondef('public.marketplace_submit_checkout(uuid,text,text,jsonb)'::regprocedure))>0,'checkout does not require email verification, validates Gambian phone and snapshots customer delivery contact');
+select ok(position('email_confirmed_at' in pg_get_functiondef('public.marketplace_submit_checkout(uuid,text,text,jsonb)'::regprocedure))=0 and position('delivery_address' in pg_get_functiondef('public.marketplace_submit_checkout(uuid,text,text,jsonb)'::regprocedure))>0 and position('^\+220[0-9]{9}$' in pg_get_functiondef('public.marketplace_submit_checkout(uuid,text,text,jsonb)'::regprocedure))>0,'checkout does not require email verification, validates Gambian phone and snapshots customer delivery contact');
 
 select * from finish();
 rollback;
