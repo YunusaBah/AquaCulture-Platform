@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 const key='aquaculture-mobile-navigation-v1'
-const defaults=['dashboard','feeding','ponds','stocking']
+const defaults=['dashboard','ponds','feeding','finance']
 export default function MobileFarmNav({modules,active,onSelect,onSignOut}){
  const [saved,setSaved]=useState(()=>{try{const v=JSON.parse(localStorage.getItem(key));return Array.isArray(v)?v:defaults}catch{return defaults}})
  const [more,setMore]=useState(false),[editing,setEditing]=useState(false),[drag,setDrag]=useState(null),[selected,setSelected]=useState(null)

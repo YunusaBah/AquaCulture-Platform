@@ -56,7 +56,7 @@ test('farm operation modal stores unsaved field values across close and reopen',
 
 test('farm cash finance view labels cash movement, supports reversals and keeps the table scrollable', () => {
   const finance = source('pages/FarmCashFinance.jsx')
-  const migration = fs.readFileSync(path.join(import.meta.dirname, '../../../supabase/migrations/202701060001_farm_cash_transactions.sql'), 'utf8')
+  const migration = fs.readFileSync(path.join(import.meta.dirname, '../../../supabase/migrations/20261224185222_farm_cash_transactions_202701060001.sql'), 'utf8')
   assert.match(finance, /Net cash movement/)
   assert.match(finance, /not profit/)
   assert.match(finance, /cash-transactions\/\$\{reversal\.id\}\/reverse/)
@@ -66,15 +66,26 @@ test('farm cash finance view labels cash movement, supports reversals and keeps 
   assert.match(migration, /private\.has_farm_cash_permission/)
 })
 
-test('farm notifications preserve module navigation and focus marketplace orders briefly', () => {
+test('farm notifications stay in the workspace and route farm events to permitted modules', () => {
   const farm = source('pages/FarmPage.jsx')
-  const marketplace = source('pages/FarmMarketplace.jsx')
+  for (const module of ['harvest', 'feeding', 'transfers', 'water-quality', 'sales', 'dashboard']) assert.ok(farm.includes(`'${module}'`))
+  assert.match(farm, /api\/v1\/marketplace\/notifications\/\$\{item\.id\}\/read/)
+  assert.match(farm, /apiClient\.post\('\/api\/v1\/marketplace\/notifications\/read-all'/)
+  assert.doesNotMatch(farm, /setFocusedOrder|activeModule==='marketplace'/)
+})
+
+test('farm navigation groups the requested modules and keeps mobile/logout access', () => {
+  const farm = source('pages/FarmPage.jsx')
+  const nav = source('components/MobileFarmNav.jsx')
   const styles = source('pages/FarmPage.css')
-  for (const module of ['harvest', 'feeding', 'stocking', 'water-quality']) assert.ok(farm.includes(`?'${module}'`))
-  assert.match(farm, /setFocusedOrder\(\{id:item\.entity_id,at:Date\.now\(\)\}\)/)
-  assert.match(marketplace, /scrollIntoView\(\{behavior:'smooth',block:'center'/)
-  assert.match(marketplace, /setTimeout\(\(\)=>setHighlightedOrder\(null\),3000\)/)
-  assert.match(styles, /\.farm-order-highlight>td/)
+  const app = fs.readFileSync(path.join(import.meta.dirname, '../src/App.jsx'), 'utf8')
+  for (const group of ['HOME', 'FARM OPERATIONS', 'RESOURCES', 'FINANCE & BUSINESS', 'PEOPLE & ADMINISTRATION', 'INSIGHTS & WEBSITE']) assert.ok(farm.includes(`group: '${group}'`))
+  for (const label of ['Fish Transfers', 'Water Quality', 'Cash & Finance', 'Staff & Access', 'Website Management']) assert.ok(farm.includes(`label: '${label}'`))
+  assert.match(nav, /const defaults=\['dashboard','ponds','feeding','finance'\]/)
+  assert.match(farm, /<MobileFarmNav key=\{userId\} modules=\{visibleModules\}/)
+  assert.match(farm, /aria-label="Sign out"/)
+  assert.match(styles, /\.farm-topbar-signout\{display:grid/)
+  assert.doesNotMatch(app, /path="\/marketplace|path="\/control/)
 })
 
 test('customer registration validates contact details without email verification and keeps cart/dialog behaviour', () => {
