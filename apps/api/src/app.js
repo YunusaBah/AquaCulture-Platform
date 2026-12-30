@@ -23,7 +23,10 @@ function safeDiagnostic(value){
   .replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g,'[email redacted]');
 }
 function apiErrorStatus(error){
- return Number.isInteger(error.status)?error.status:['PGRST202','PGRST205'].includes(error.code)?503:500;
+ // PostgREST missing-relation/RPC errors are database-readiness failures even
+ // when PostgREST itself reports HTTP 404 for the missing schema object.
+ if(['PGRST202','PGRST205'].includes(error.code))return 503;
+ return Number.isInteger(error.status)?error.status:500;
 }
 function createApp(){
  const app=express(),env=readEnv();
