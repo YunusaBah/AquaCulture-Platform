@@ -9,7 +9,7 @@ test('database diagnostics preserve relation and schema-cache details',()=>{
 test('missing PostgREST tables are classified as database readiness errors',()=>{
  assert.equal(apiErrorStatus({code:'PGRST205'}),503);
  assert.equal(apiErrorStatus({code:'PGRST202'}),503);
- assert.equal(apiErrorStatus({status:401,code:'PGRST205'}),401);
+ assert.equal(apiErrorStatus({status:404,code:'PGRST205'}),503);
 });
 
 test('database diagnostics redact credentials, URLs and email addresses',()=>{
