@@ -38,7 +38,7 @@ async function getMembership(req){
  if(!farm)return null;
  return {...data,farm};
 }
-function rejectInactiveFarm(res){return res.status(403).json({success:false,code:'FARM_INACTIVE',message:'This farm is suspended or inactive. Contact the platform team for assistance.'});}
+function rejectInactiveFarm(res){return res.status(403).json({success:false,code:'FARM_INACTIVE',message:'This farm is suspended or inactive. Contact the Aqua Gambia administrator for assistance.'});}
 function toPond(row){return {id:row.id,name:row.name,pondType:row.pond_type,areaM2:row.area_m2===null?null:Number(row.area_m2),capacity:row.capacity===null?null:Number(row.capacity),waterSource:row.water_source,status:row.status,notes:row.notes,createdAt:row.created_at};}
 function createFarmRouter({authenticate=requireAuth,getAdminClient=getAdminSupabase}={}){
 const router=express.Router();
@@ -47,7 +47,8 @@ router.use(authenticate);
 router.get('/workspace',async(req,res,next)=>{
  try{
   const membership=await getMembership(req);
-  if(!membership)return res.status(403).json({success:false,code:'FARM_MEMBERSHIP_REQUIRED',message:'Your account is not linked to an active farm. Contact the platform team or your farm owner.'});
+  if(!membership&&req.auth.isPlatformAdmin)return res.json({success:true,membership:{role:'OWNER',permissions:{}},farm:null,setup:{profileComplete:false,pondCount:0,complete:false}});
+  if(!membership)return res.status(403).json({success:false,code:'FARM_MEMBERSHIP_REQUIRED',message:'Your account is not linked to an active farm. Contact the Aqua Gambia administrator.'});
   if(membership.farm.status!=='ACTIVE')return rejectInactiveFarm(res);
   const {count:pondCount,error:pondError}=await req.auth.supabase.from('ponds').select('id',{count:'exact',head:true}).eq('farm_id',membership.farm_id);
   if(pondError)throw pondError;
@@ -62,7 +63,7 @@ router.patch('/profile',async(req,res,next)=>{
   const membership=await getMembership(req);
   if(!membership)return res.status(403).json({success:false,message:'An active farm membership is required.'});
   if(membership.farm.status!=='ACTIVE')return rejectInactiveFarm(res);
-  if(membership.role!=='OWNER')return res.status(403).json({success:false,message:'Only the farm owner can update the farm profile.'});
+  if(membership.role!=='OWNER')return res.status(403).json({success:false,message:'Only the Aqua Gambia administrator can update the farm profile.'});
   const update={name:body.data.name,location:body.data.location};
   if(body.data.contactEmail!==undefined)update.contact_email=body.data.contactEmail;
   if(body.data.contactPhone!==undefined)update.contact_phone=body.data.contactPhone;

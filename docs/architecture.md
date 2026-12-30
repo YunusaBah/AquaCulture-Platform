@@ -1,13 +1,13 @@
-# Architecture
+# Aqua Gambia architecture
 
-AquaCulture is a tenant-scoped farm management application for independent farms.
+Aqua Gambia is a single-farm fish farming business website and private management workspace.
 
-- The React and Vite client renders the public application and authenticated farm workspace. It uses the signed-in Supabase access token for farm API requests.
-- The Express API validates bearer tokens, resolves the caller's active farm membership and checks delegated permissions before data access. Request bodies do not supply a trusted farm ID.
-- Supabase Auth provides identity. PostgreSQL is the source of truth for farm, operational, inventory and production-costing records.
-- Tenant-owned tables carry `farm_id`, use row-level security and have farm-scoped foreign keys or policies. Costing and population transactions are implemented as database RPCs that independently derive the farm from `auth.uid()` and check permission.
-- Migrations are versioned in `supabase/migrations`. The costing and reconciliation migrations in this branch are local changes and have not been applied to a connected project.
+- React and Vite serve the six-section public website and the authenticated `/farm` workspace.
+- Supabase Auth manages sign-in. The API validates bearer tokens with Supabase Auth and derives identity from the verified user.
+- The configured email and trusted `app_metadata.platform_role` claim are both required for the initial administrator.
+- Staff require an administrator-created authorization record, trusted staff metadata, an active manager/worker farm membership, and an active farm.
+- Express enforces administrator and module checks before protected operations. PostgreSQL RLS and guarded RPCs provide database-side enforcement.
+- The browser only receives a Supabase publishable key. Secret/service-role credentials remain server-side.
+- Farm operational records remain in the existing schema and migrations. Retired marketplace/onboarding objects are kept in historical schema; the client-access retirement migration does not delete their tables or rows.
 
-The current application includes onboarding and platform review, farm profiles and ponds, species, stocking, feeding, water readings, per-pond water-change schedules, mortality, harvest, population adjustments, owner-managed staff invitations and batch production costing. The farm dashboard returns bounded SQL aggregates for operational charts and hides financial values unless the caller has explicit financial-report permission. It does not yet include a complete accounting or sales ledger, marketplace ordering or production deployment.
-
-See [farm operations](farm-operations.md), [production costing](production-costing.md), [permissions](permissions.md), and [database migrations](database-migrations.md) for behavior and constraints.
+The migration ledger on the hosted project has not been read during this local-only task. Do not infer hosted migration state from local filenames or replay this directory blindly. Complete a read-only migration-history/catalog comparison before planning application.

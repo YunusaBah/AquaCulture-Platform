@@ -72,7 +72,7 @@ create or replace function private.valid_staff_permissions(p_permissions jsonb)
 returns boolean language sql immutable set search_path=''
 as $$ select coalesce(jsonb_typeof(p_permissions)='object' and not exists(
  select 1 from jsonb_each(p_permissions) e
- where e.key not in ('ponds.manage','species.read','species.write','stocking.read','stocking.write','feeding.read','feeding.write','inventory.write','water_quality.read','water_quality.write','water_quality.manage','mortality.read','mortality.write','harvest.read','harvest.write','population.read','population.manage','production_cost.write','reports.read','financial_reports.read','cash_transactions.read','cash_transactions.write','marketplace.manage')
+ where e.key not in ('ponds.manage','species.read','species.write','stocking.read','stocking.write','feeding.read','feeding.write','inventory.write','water_quality.read','water_quality.write','water_quality.manage','mortality.read','mortality.write','harvest.read','harvest.write','population.read','population.manage','production_cost.write','reports.read','financial_reports.read','cash_transactions.read','cash_transactions.write')
   or jsonb_typeof(e.value)<>'boolean'),false); $$;
 revoke all on function private.valid_staff_permissions(jsonb) from public,anon,authenticated;
 

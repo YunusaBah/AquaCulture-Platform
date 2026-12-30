@@ -1,27 +1,15 @@
 # Testing
 
-Run from the repository root:
+Run the local application checks from the repository root:
 
 ```powershell
 npm test
 npm run lint
 npm run build
-npm --prefix apps/api audit --audit-level=high
-npm --prefix apps/web audit --audit-level=high
 ```
 
-The API suite uses Node's built-in test runner and covers route authentication plus pure calculation tests for feed package normalization, FIFO selection/insufficient stock and exact cent allocation. Application workflow tests use injected Supabase client doubles to cover application submission, payment review, verified-payment approval, duplicate approval within one API process and invitation cleanup after failed provisioning. These tests do not prove PostgreSQL transaction or cross-process concurrency behavior. The web suite exercises the shared API client, token forwarding, JSON and CSV responses, 401 session clearing, abort signals and development/production URL validation.
+The API suite uses Node's test runner with Supabase client doubles. It covers verified identity, administrator email and metadata checks, authorized and inactive staff, protected farm endpoints, single-farm staff management, API route retirement, and workspace bootstrap behavior. The web suite covers accessible feedback, public page structure, private workspace navigation, and existing operational UI contracts.
 
-The root `npm test` command runs both `apps/api` and `apps/web` suites. The API package does not define an independent lint script; root `npm run lint` runs the frontend ESLint configuration.
+Database contract tests live in `supabase/tests`. Run supported operational SQL tests only against a disposable local Supabase instance. This repository does not include a verified hosted migration ledger snapshot. Do not use the hosted project URL for tests and do not infer migration status from local filenames.
 
-Database contract checks are in `supabase/tests/farm_operations.sql` and `supabase/tests/production_costing.sql`. Run them only against a disposable local Supabase database:
-
-```powershell
-supabase start
-supabase db reset
-supabase test db
-```
-
-Do not target the connected AquaCulture project. The Supabase CLI and `psql` are unavailable, and Docker's engine is not running, so pgTAP and SQL execution tests were not run. The 55 production-costing/staff/water SQL assertions are committed but unexecuted. No cloud migration or deployment was performed.
-
-There is no browser automation suite. API workflow tests use mock clients, so actual Supabase Auth invitations, transactional approval, RLS, rollback and cross-process race behavior remain unverified locally. The API approval endpoint checks for a VERIFIED application payment before inviting an owner; the existing `provision_approved_farm` RPC remains the database transaction boundary and final guard.
+No hosted database queries, migrations, Auth-user changes, or production operations are part of the local test workflow. SQL/pgTAP execution requires a local Supabase CLI and Docker engine; if unavailable, report those database behavior tests as not run. Node tests using mocks do not establish PostgreSQL RLS, grants, or transaction behavior against a real database.

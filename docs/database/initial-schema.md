@@ -1,13 +1,12 @@
-# Initial schema
+# Historical database foundation
 
-The first migration creates:
+The earliest migrations introduced a platform-style schema that included farm applications and membership-scoped operational records. That schema is retained because later farm operations and historical migration dependencies refer to it. Its presence does not mean public onboarding, multi-farm administration, or marketplace features are active in the Aqua Gambia application.
 
-- `farm_applications`: public onboarding submissions; only the server-side service role can access it.
-- `farms`: approved farm tenants.
-- `farm_memberships`: one Auth user belongs to one farm, with OWNER/MANAGER/WORKER roles.
-- `ponds`: first tenant-scoped operational resource.
-- `audit_logs`: append-oriented audit record storage.
+## Current product use
 
-Tenant access helpers check both active membership and ACTIVE farm status. Private membership lookup functions use a fixed empty search path to avoid recursive RLS. A deferred constraint trigger requires every committed farm to have exactly one OWNER membership; farm creation and initial owner membership must therefore happen in one transaction.
+- `farms`: the single Aqua Gambia farm record. The administrator-only initialization RPC creates it together with the required administrator owner membership if no farm record exists.
+- `farm_memberships`: the administrator owner membership and administrator-authorized staff memberships.
+- Farm operation tables: ponds, stocking, transfers, feeding, inventory, water quality, mortality, harvest, costing, finance, reports, and audit records.
+- Historical application/customer/marketplace tables: retained in the schema until a separately reviewed data-retention and migration-history decision. The new retirement migration revokes browser-role access without dropping those objects or deleting rows.
 
-The migration intentionally does not yet implement farm approval/provisioning endpoints, delegated manager permissions, or pond CRUD routes. Those belong in the next backend milestone.
+The hosted migration history and catalog were not read in the foundation cleanup. Do not apply or replay migrations without a read-only comparison against that project.

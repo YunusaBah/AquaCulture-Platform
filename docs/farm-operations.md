@@ -112,7 +112,7 @@ Use a dedicated test farm and test accounts after locally applying migrations to
 7. Record water readings, configure a farm threshold, and verify only out-of-range metrics show a warning.
 8. Filter reports by date, pond and species. Confirm the totals/history and activity match the records.
 9. Sign in as a second farm's owner and try the first farm's record IDs. Lists must return only the second farm's data and foreign IDs must not disclose or change first-farm records.
-10. Test delegated manager and worker accounts with permissions both granted and absent; test platform admin and marketplace customer accounts without farm membership.
+10. Test delegated manager and worker accounts with permissions both granted and absent; test the configured administrator and unauthorized Auth accounts without active farm membership.
 
 ## Production costing (incremental costing release)
 

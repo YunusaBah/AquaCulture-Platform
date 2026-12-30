@@ -1,0 +1,64 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { toastAccessibility } from '../src/components/toast-accessibility.js'
+
+const source=relative=>fs.readFileSync(path.join(import.meta.dirname,'../src',relative),'utf8')
+
+test('toast provider keeps accessible, dismissible feedback',()=>{
+ const markup=source('components/ToastProvider.jsx')
+ assert.match(markup,/aria-label="Dismiss notification"/)
+ for(const type of ['error','network','validation','authentication'])assert.deepEqual(toastAccessibility(type),{role:'alert','aria-live':'assertive'})
+})
+
+test('public home is the only unauthenticated page and exposes the requested sections',()=>{
+ const app=source('App.jsx'),home=source('pages/PublicHome.jsx')
+ for(const label of ['Home','About Us','Products','Services','Gallery','Contact'])assert.match(home,new RegExp(`\\['[^']+', '${label}'\\]`))
+ assert.match(home,/Aqua Gambia/)
+ assert.match(home,/Quality fish farming/)
+ assert.match(home,/aria-hidden=\{mobileNavigation && !menuOpen\}/)
+ assert.match(home,/tabIndex=\{mobileNavigation && !menuOpen \? -1 : 0\}/)
+ assert.match(home,/pointerdown', closeOutside/)
+ assert.match(app,/path="\/farm\/\*" element=\{<FarmPage \/>\}/)
+ assert.match(app,/path="\*" element=\{<PublicHome \/>\}/)
+ assert.doesNotMatch(app,/AdminPage|MarketplacePage|applications|marketplace/)
+})
+
+test('private farm workspace uses sign-in and presents one farm dashboard navigation',()=>{
+ const farm=source('pages/FarmPage.jsx'),app=source('App.jsx')
+ for(const label of ['Home / Overview','Ponds','Pumps & Equipment','Inventory','Fish Transfers','Feeding','Mortality','Water Quality','Cash & Finance','Sales','Harvest','Budgets','Reports','Staff & Access','Website Management'])assert.ok(farm.includes(`label: '${label}'`),label)
+ assert.match(farm,/supabase\.auth\.signInWithPassword/)
+ assert.match(farm,/AdminStaffAccess request=\{adminRequest\}/)
+ assert.doesNotMatch(farm,/api\/v1\/marketplace|notificationWrapRef|loadNotifications/)
+ assert.doesNotMatch(app,/path="\/admin/)
+})
+
+test('fish population stays on the overview and is not a separate navigation module',()=>{
+ const farm=source('pages/FarmPage.jsx'),dashboard=source('pages/FarmDashboard.jsx')
+ assert.doesNotMatch(farm,/label: 'Fish Population'/)
+ assert.match(dashboard,/Live fish by pond/)
+ assert.match(dashboard,/pond_population/)
+})
+
+test('farm operation modal retains unsaved field values when reopened',()=>{
+ const operations=source('pages/FarmOperations.jsx')
+ assert.match(operations,/formDrafts\.current\[activeForm\.key\]/)
+ assert.match(operations,/event\.target\.form/)
+})
+
+test('cash and finance keeps farm ledger summaries and reversals',()=>{
+ const finance=source('pages/FarmCashFinance.jsx')
+ assert.match(finance,/Net cash movement/)
+ assert.match(finance,/not profit/)
+ assert.match(finance,/cash-transactions\/\$\{reversal\.id\}\/reverse/)
+})
+
+test('administrator account and farm membership secure staff management',()=>{
+ const staff=source('pages/AdminStaffAccess.jsx'),admin=fs.readFileSync(path.join(import.meta.dirname,'../../../apps/api/src/modules/admin/admin.routes.js'),'utf8')
+ assert.match(staff,/Staff &amp; Access/)
+ assert.match(admin,/router\.use\(authenticate,authorizeAdmin\)/)
+ assert.match(admin,/admin_create_farm_staff_invitation/)
+ assert.match(admin,/admin_authorize_existing_farm_staff/)
+ assert.match(admin,/role:z\.enum\(\['MANAGER','WORKER'\]\)/)
+})

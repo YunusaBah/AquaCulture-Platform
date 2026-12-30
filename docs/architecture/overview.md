@@ -1,20 +1,18 @@
 # Architecture overview
 
-AquaCulture is one shared application serving independent farm tenants.
+The application has one business, one private farm workspace, and a public website.
 
-- React is a public client. It may use a Supabase publishable key, never a secret/service-role key.
-- Express owns public application intake and future privileged workflows. Server-only credentials stay in `apps/api/.env`.
-- Supabase Auth owns identity. The API verifies bearer tokens with `auth.getUser`; it does not trust client-supplied IDs or roles.
-- PostgreSQL is the source of truth. Tenant-owned records carry `farm_id`; RLS protects exposed tables.
-- Platform administrator authorization is a server-managed `app_metadata.platform_role` claim. Never use user-editable metadata for authorization.
-- Each Auth user can belong to one farm; a farm can have at most one owner.
+## Access boundaries
 
-## Browser to API requests
+- The public website renders without a Supabase session and contains Home, About Us, Products, Services, Gallery, and Contact.
+- `/farm` is the private workspace. It signs in with email and password and verifies a session before loading farm data.
+- The API validates tokens through Supabase Auth and ignores identity or role claims supplied in request bodies.
+- The initial platform administrator must match both the configured email and trusted administrator metadata.
+- Staff must be authorized by the administrator and have an active farm membership. Backend checks and RLS remain the security boundary.
+- Service-role/secret credentials are only used by the API.
 
-The browser uses `apps/web/src/lib/api.js` for API traffic. Configure `VITE_API_BASE_URL` to the deployed API origin; only development builds fall back to `http://localhost:5000`. The client obtains the current Supabase session token for each protected request, so a refreshed token is used without keeping a stale copy in page state. Public application intake explicitly opts out of bearer authentication. The client supports JSON and blob responses, abort signals and safe error parsing; it never retries writes. A protected 401 clears the local Supabase session.
+## Farm data
 
-The admin application pages call `/api/v1/admin/*`. The farm workspace calls `/api/v1/farm/*`, including invitation acceptance. Operational views and writes call `/api/v1/farm/operations/*`; the production expense CSV uses that same route and requires financial report authorization. The API checks active farm membership and permissions and scopes operational reads and writes to the membership's farm. Suspended farms receive an explicit `FARM_INACTIVE` response.
+The existing PostgreSQL farm schema, operational tables, RPCs, RLS, and audit records remain in place. Existing farm modules use these tables and RPCs; planned Pumps & Equipment, Budgets, Sales, and Website Management entries remain placeholders in this foundation task.
 
-On an auth user change, admin and farm workspaces remount under that user's key so prior user-specific component state is discarded. Sign-out requests local Supabase sign-out. Server-side authorization remains authoritative; hiding a form based on permissions is only a usability measure.
-
-This is a foundation, not the complete operational schema. Each operational module must add tenant-scoped tables, constraints, indexes, RLS and tests together.
+The historical migration directory contains older onboarding and marketplace schema migrations. They are not mounted in the current API or web app. `202701070001_retire_platform_marketplace_access.sql` revokes client grants and policies without dropping database objects or deleting records. The migration is not applied. The hosted migration ledger was not inspected, so reconcile the ledger and catalog using a read-only preflight before any migration release.

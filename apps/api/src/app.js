@@ -5,15 +5,12 @@ const {rateLimit}=require('express-rate-limit');
 const {readEnv}=require('./config/env');
 const healthRoutes=require('./routes/health.routes');
 const authRoutes=require('./routes/auth.routes');
-const applicationRoutes=require('./modules/applications/application.routes');
 const adminRoutes=require('./modules/admin/admin.routes');
-const adminPaymentRoutes=require('./modules/admin/admin-payment.routes');
 const farmRoutes=require('./modules/farm/farm.routes');
 const farmOperationsRoutes=require('./modules/farm/operations.routes');
 const farmStaffRoutes=require('./modules/farm/staff.routes');
 const waterManagementRoutes=require('./modules/farm/water-management.routes');
 const farmDashboardRoutes=require('./modules/farm/dashboard.routes');
-const marketplaceRoutes=require('./modules/marketplace/marketplace.routes');
 function safeDiagnostic(value){
  if(typeof value!=='string')return undefined;
  return value.slice(0,500)
@@ -37,10 +34,9 @@ function createApp(){
  app.use(cors({origin(origin,cb){if(!origin||allowed.includes(origin))return cb(null,true);const e=new Error('Origin not allowed by CORS');e.status=403;return cb(e);},credentials:true}));
  app.use(express.json({limit:'32kb'}));app.use(express.urlencoded({extended:false,limit:'32kb'}));
  app.use('/api',rateLimit({windowMs:15*60*1000,limit:300,standardHeaders:'draft-8',legacyHeaders:false,validate:{forwardedHeader:false}}));
- app.get('/',(_req,res)=>res.json({success:true,message:'AquaCulture Platform API',version:'1.0.0'}));
- app.use('/api/v1/health',healthRoutes);app.use('/api/v1/auth',authRoutes);app.use('/api/v1/applications',applicationRoutes);
- app.use('/api/v1/admin',adminRoutes);app.use('/api/v1/admin',adminPaymentRoutes);app.use('/api/v1/farm',farmRoutes);app.use('/api/v1/farm/staff',farmStaffRoutes);app.use('/api/v1/farm/water',waterManagementRoutes);app.use('/api/v1/farm/dashboard',farmDashboardRoutes);app.use('/api/v1/farm/operations',farmOperationsRoutes);
- app.use('/api/v1/marketplace',marketplaceRoutes);
+ app.get('/',(_req,res)=>res.json({success:true,message:'Aqua Gambia API',version:'1.0.0'}));
+ app.use('/api/v1/health',healthRoutes);app.use('/api/v1/auth',authRoutes);
+ app.use('/api/v1/admin',adminRoutes);app.use('/api/v1/farm',farmRoutes);app.use('/api/v1/farm/staff',farmStaffRoutes);app.use('/api/v1/farm/water',waterManagementRoutes);app.use('/api/v1/farm/dashboard',farmDashboardRoutes);app.use('/api/v1/farm/operations',farmOperationsRoutes);
  app.use((_req,res)=>res.status(404).json({success:false,message:'API endpoint not found'}));
  app.use((error,_req,res,_next)=>{const status=apiErrorStatus(error);if(status>=500)console.error('API request failed',{status,code:typeof error.code==='string'?error.code:'INTERNAL',operation:typeof error.operation==='string'?error.operation:'unclassified',diagnostic:safeDiagnostic(error.message),details:safeDiagnostic(error.details),hint:safeDiagnostic(error.hint)});const safeMessages={400:'Request is invalid.',401:'Authentication required.',403:'Access denied.',404:'Resource not found.',409:'Request conflicts with the current state.',413:'Request body is too large.',415:'Unsupported content type.',429:'Too many requests.',503:'A required database object is unavailable. Verify the migration and PostgREST schema cache.'};const parserError=typeof error.type==='string'&&['entity.parse.failed','entity.too.large','encoding.unsupported','request.aborted','request.size.invalid'].includes(error.type);const message=['PGRST202','PGRST205'].includes(error.code)?safeMessages[503]:error.expose===true&&!parserError?error.message:status>=500?'Internal server error':safeMessages[status]||'Request failed.';res.status(status).json({success:false,message});});
  return app;
