@@ -24,6 +24,12 @@ async function getMembership(req){
   .select('id,farm_id,user_id,role,is_active,permissions')
   .eq('user_id',req.auth.user.id).eq('is_active',true).maybeSingle();
  if(error)throw error;
+ if(!data&&req.auth.isPlatformAdmin){
+  const {data:farm,error:farmError}=await req.auth.supabase.from('farms').select('id,name,slug,location,contact_email,contact_phone,logo_path,status,created_at').eq('status','ACTIVE').order('created_at',{ascending:true}).limit(1).maybeSingle();
+  if(farmError)throw farmError;
+  if(!farm)return null;
+  return {id:null,farm_id:farm.id,user_id:req.auth.user.id,role:'OWNER',is_active:true,permissions:{},farm};
+ }
  if(!data)return null;
  const {data:farm,error:farmError}=await req.auth.supabase.from('farms')
   .select('id,name,slug,location,contact_email,contact_phone,logo_path,status,created_at')

@@ -6,6 +6,7 @@ const production={
  NODE_ENV:'production',PORT:'5000',CORS_ORIGIN:'https://farm.example.test,https://admin.example.test',
  SUPABASE_URL:'https://project.supabase.co',SUPABASE_PUBLISHABLE_KEY:'public-placeholder',SUPABASE_SECRET_KEY:'server-placeholder',
  SUPABASE_INVITE_REDIRECT_URL:'https://farm.example.test/auth/callback',
+ AQUAGAMBIA_ADMIN_EMAIL:'aquagambia761@gmail.com',
 };
 
 test('production configuration accepts exact HTTPS origins and server-only keys',()=>{

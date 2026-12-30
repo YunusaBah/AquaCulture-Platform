@@ -1,4 +1,6 @@
 const express=require('express');
+const {rateLimit}=require('express-rate-limit');
+const {createClient}=require('@supabase/supabase-js');
 const {z}=require('zod');
 const {requireAuth}=require('../../middleware/auth.middleware');
 const {requirePlatformAdmin}=require('../../middleware/platform-admin.middleware');
@@ -7,6 +9,8 @@ const {readEnv}=require('../../config/env');
 
 function createAdminRouter({getAdminClient=getAdminSupabase,authenticate=requireAuth,authorizeAdmin=requirePlatformAdmin,getEnv=readEnv}={}){
 const router=express.Router();
+const staffMutationLimiter=rateLimit({windowMs:15*60_000,limit:25,standardHeaders:'draft-8',legacyHeaders:false});
+const passwordResetLimiter=rateLimit({windowMs:15*60_000,limit:5,standardHeaders:'draft-8',legacyHeaders:false});
 const idSchema=z.string().uuid();
 const statusSchema=z.object({status:z.enum(['AWAITING_PAYMENT','PAYMENT_REVIEW','REJECTED']),adminNotes:z.string().trim().max(2000).optional()}).strict();
 const paymentSchema=z.object({
@@ -16,6 +20,10 @@ const paymentSchema=z.object({
  paymentReference:z.string().trim().min(3).max(160),
  evidenceUrl:z.url().optional()
 }).strict();
+const staffPermissionKeys=['ponds.manage','species.read','species.write','stocking.read','stocking.write','feeding.read','feeding.write','inventory.write','water_quality.read','water_quality.write','water_quality.manage','mortality.read','mortality.write','harvest.read','harvest.write','population.read','population.manage','production_cost.write','reports.read','financial_reports.read','cash_transactions.read','cash_transactions.write','marketplace.manage'];
+const staffPermissionsSchema=z.record(z.string(),z.boolean()).refine(value=>Object.keys(value).every(key=>staffPermissionKeys.includes(key)),'Unknown permission key');
+const staffInviteSchema=z.object({farmId:z.string().uuid(),email:z.string().trim().toLowerCase().email().max(254),fullName:z.string().trim().min(2).max(120),role:z.enum(['MANAGER','WORKER']),permissions:staffPermissionsSchema.default({})}).strict();
+const staffIdSchema=z.string().uuid();
 const approvalClaimMarker='aquaculture_approval_claim';
 
 async function findAuthUsersByEmail(client,email){
@@ -29,6 +37,14 @@ async function findAuthUsersByEmail(client,email){
   page++;
  }
  return matches;
+}
+
+async function authorizeExistingStaffAccount(admin,userId,fullName){
+ const {data,error}=await admin.auth.admin.getUserById(userId);
+ if(error||!data?.user)throw Object.assign(new Error('The existing Auth account could not be verified.'),{status:503,expose:true});
+ if(data.user.app_metadata?.platform_role==='PLATFORM_ADMIN')throw Object.assign(new Error('An administrator account cannot be registered as staff.'),{status:409,expose:true});
+ const result=await admin.auth.admin.updateUserById(userId,{app_metadata:{...(data.user.app_metadata||{}),aquagambia_staff_authorized:true},user_metadata:{...(data.user.user_metadata||{}),full_name:fullName}});
+ if(result.error)throw Object.assign(new Error('Staff membership was created, but account authorization could not be synchronized. Retry this action.'),{status:503,expose:true});
 }
 
 function approvalConflict(message='The approval claim conflicts with the current account state.'){
@@ -45,10 +61,11 @@ async function resolveClaimedAuthUser(client,email,claimToken,expectedUserId=nul
 }
 
 router.use(authenticate,authorizeAdmin);
+router.get('/session',(req,res)=>res.json({success:true,user:{id:req.auth.user.id,email:req.auth.user.email,role:'PLATFORM_ADMIN'}}));
 
 function workflowError(error,operation){
  const code=typeof error?.code==='string'?error.code:'INTERNAL';
- const status=code==='P0002'?404:code==='23505'||code==='23514'?409:code==='22023'?400:code==='PGRST202'||code==='42883'?503:500;
+ const status=code==='P0002'?404:code==='23505'||code==='23514'?409:code==='22023'?400:code==='PGRST202'||code==='PGRST205'||code==='42883'?503:500;
  const missing=operation==='admin_payment_review'?'Application or payment not found.':'Application not found.';
  const conflict=operation==='admin_owner_invitation_claim'&&code==='23505'
   ?'An owner invitation claim already exists for this application or email. Reconcile the existing claim before retrying.'
@@ -63,6 +80,7 @@ function workflowError(error,operation){
   admin_owner_invitation_record:'Owner invitation recording is unavailable. The invitation workflow is missing or not visible to PostgREST; ask an administrator to complete the database migration and schema-cache refresh.',
   admin_owner_invitation_release:'Owner claim recovery is unavailable. The release RPC is missing or not visible to PostgREST; ask an administrator to complete the database migration and schema-cache refresh.',
   admin_farm_provisioning:'Farm provisioning is unavailable. The token-bound provisioning RPC is missing or not visible to PostgREST; ask an administrator to complete the database migration and schema-cache refresh.',
+  admin_staff_existing_account:'Existing staff authorization is unavailable. The controlled staff-authorization RPC is missing or not visible to PostgREST; ask an administrator to apply the account-access migration.',
  }[operation]||'The administrative database workflow is unavailable. Ask an administrator to verify its migration and PostgREST schema-cache state.';
  const message=status===404?missing:status===409?conflict:status===400?invalid:status===503?unavailable:'The administrative operation could not be completed.';
  return Object.assign(new Error(message),{status,code,operation,expose:status===503});
@@ -236,6 +254,109 @@ router.post('/applications/:applicationId/approval-claim/release',async(req,res,
   });
   if(error)throw workflowError(error,'admin_owner_invitation_release');
   return res.json({success:true,claim:data});
+ }catch(error){return next(error);}
+});
+
+router.get('/staff',async(req,res,next)=>{
+ try{
+  const client=getAdminClient();
+  const [farms,members,invitations,authUsers]=await Promise.all([
+   req.auth.supabase.from('farms').select('id,name,location,status').order('name'),
+   req.auth.supabase.from('farm_memberships').select('id,farm_id,user_id,email,role,is_active,permissions,created_at').neq('role','OWNER').order('created_at',{ascending:false}).limit(500),
+   req.auth.supabase.from('farm_staff_invitations').select('id,farm_id,email,role,permissions,status,expires_at,created_at').in('status',['PENDING','SENT','REVOKED','CANCELLED','EXPIRED']).order('created_at',{ascending:false}).limit(500),
+   client.auth.admin.listUsers({page:1,perPage:1000}),
+  ]);
+  for(const result of [farms,members,invitations])if(result.error)throw result.error;
+  if(authUsers.error)throw authUsers.error;
+  const profiles=new Map((authUsers.data?.users||[]).map(user=>[user.id,user.user_metadata?.full_name||'']));
+  return res.json({success:true,farms:farms.data||[],members:(members.data||[]).map(member=>({...member,full_name:profiles.get(member.user_id)||''})),invitations:invitations.data||[]});
+ }catch(error){return next(error);}
+});
+
+router.post('/staff/invitations',staffMutationLimiter,async(req,res,next)=>{
+ const body=staffInviteSchema.safeParse(req.body);
+ if(!body.success)return res.status(400).json({success:false,message:'Enter a valid farm, staff name, email, role and permission set.'});
+ try{
+  const admin=getAdminClient();
+  const existing=await findAuthUsersByEmail(admin,body.data.email);
+  if(existing.length>1)return res.status(409).json({success:false,message:'Multiple Auth accounts use this email. Resolve the duplicate records before granting access.'});
+  if(existing.length===1){
+   const existingUser=existing[0];
+   if(existingUser.app_metadata?.platform_role==='PLATFORM_ADMIN')return res.status(409).json({success:false,message:'Administrator accounts cannot be registered as staff.'});
+   const result=await req.auth.supabase.rpc('admin_authorize_existing_farm_staff',{p_farm_id:body.data.farmId,p_user_id:existingUser.id,p_role:body.data.role,p_permissions:body.data.permissions});
+   if(result.error)throw workflowError(result.error,'admin_staff_existing_account');
+   await authorizeExistingStaffAccount(admin,existingUser.id,body.data.fullName);
+   return res.status(201).json({success:true,email:body.data.email,role:body.data.role,status:'ACTIVE',existingAccount:true});
+  }
+  const created=await req.auth.supabase.rpc('admin_create_farm_staff_invitation',{p_farm_id:body.data.farmId,p_email:body.data.email,p_role:body.data.role,p_permissions:body.data.permissions});
+  if(created.error)throw workflowError(created.error,'admin_staff_invitation');
+  const env=getEnv();
+  let userId=null;
+  try{
+   const invite=await admin.auth.admin.inviteUserByEmail(body.data.email,{...(env.SUPABASE_INVITE_REDIRECT_URL?{redirectTo:env.SUPABASE_INVITE_REDIRECT_URL}:{}),data:{aquagambia_staff_invitation:created.data,full_name:body.data.fullName}});
+   if(!invite.error)userId=invite.data?.user?.id||null;
+  }catch{/* Reconcile below; Auth may have created the invited user before a transport error. */}
+  if(!userId){
+   const recovered=await findAuthUsersByEmail(admin,body.data.email);
+   const matches=recovered.filter(user=>user.user_metadata?.aquagambia_staff_invitation===created.data);
+   if(matches.length!==1)throw Object.assign(new Error('Invitation outcome is uncertain. No second invitation was sent; reconcile the pending invitation before retrying.'),{status:503,operation:'admin_staff_invitation',expose:true});
+   userId=matches[0].id;
+  }
+  const attached=await admin.from('farm_staff_invitations').update({auth_user_id:userId,status:'SENT'}).eq('id',created.data).eq('status','PENDING').select('id').maybeSingle();
+  if(attached.error||!attached.data)throw Object.assign(new Error('The invitation was sent but its database record could not be confirmed. Reconcile it before retrying.'),{status:503,operation:'admin_staff_invitation',expose:true});
+  return res.status(201).json({success:true,invitationId:created.data,email:body.data.email,role:body.data.role,status:'SENT'});
+ }catch(error){return next(error.code?workflowError(error,'admin_staff_invitation'):error);}
+});
+
+router.patch('/staff/members/:userId/permissions',staffMutationLimiter,async(req,res,next)=>{
+ const userId=staffIdSchema.safeParse(req.params.userId),body=z.object({permissions:staffPermissionsSchema}).strict().safeParse(req.body);
+ if(!userId.success||!body.success||userId.data===req.auth.user.id)return res.status(400).json({success:false,message:'Invalid staff permission update.'});
+ try{
+  const {data,error}=await req.auth.supabase.from('farm_memberships').update({permissions:body.data.permissions}).eq('user_id',userId.data).neq('role','OWNER').select('id').maybeSingle();
+  if(error)throw error;if(!data)return res.status(404).json({success:false,message:'Staff member not found.'});
+  return res.json({success:true});
+ }catch(error){return next(error);}
+});
+
+router.patch('/staff/members/:userId/status',staffMutationLimiter,async(req,res,next)=>{
+ const userId=staffIdSchema.safeParse(req.params.userId),body=z.object({isActive:z.boolean()}).strict().safeParse(req.body);
+ if(!userId.success||!body.success||userId.data===req.auth.user.id)return res.status(400).json({success:false,message:'Invalid staff status update.'});
+ try{
+  const {data,error}=await req.auth.supabase.from('farm_memberships').update({is_active:body.data.isActive}).eq('user_id',userId.data).neq('role','OWNER').select('id').maybeSingle();
+  if(error)throw error;if(!data)return res.status(404).json({success:false,message:'Staff member not found.'});
+  const authUpdate=await getAdminClient().auth.admin.updateUserById(userId.data,{ban_duration:body.data.isActive?'none':'876000h'});
+  if(authUpdate.error)throw Object.assign(new Error('Staff access status was saved, but Supabase sign-in status could not be synchronized. Retry this status action.'),{status:503,expose:true});
+  return res.json({success:true});
+ }catch(error){return next(error);}
+});
+
+router.patch('/staff/members/:userId/profile',staffMutationLimiter,async(req,res,next)=>{
+ const userId=staffIdSchema.safeParse(req.params.userId),body=z.object({fullName:z.string().trim().min(2).max(120),role:z.enum(['MANAGER','WORKER'])}).strict().safeParse(req.body);
+ if(!userId.success||!body.success||userId.data===req.auth.user.id)return res.status(400).json({success:false,message:'Invalid staff profile update.'});
+ try{
+  const admin=getAdminClient();
+  const {data:userResult,error:userError}=await admin.auth.admin.getUserById(userId.data);
+  if(userError||!userResult?.user)return res.status(404).json({success:false,message:'Staff Auth account not found.'});
+  if(userResult.user.app_metadata?.platform_role==='PLATFORM_ADMIN')return res.status(403).json({success:false,message:'Administrator account details cannot be changed here.'});
+  const updateUser=await admin.auth.admin.updateUserById(userId.data,{user_metadata:{...(userResult.user.user_metadata||{}),full_name:body.data.fullName}});
+  if(updateUser.error)throw updateUser.error;
+  const {data,error}=await req.auth.supabase.from('farm_memberships').update({role:body.data.role}).eq('user_id',userId.data).neq('role','OWNER').select('id').maybeSingle();
+  if(error)throw error;if(!data)return res.status(404).json({success:false,message:'Staff membership not found.'});
+  return res.json({success:true});
+ }catch(error){return next(error);}
+});
+
+router.post('/staff/members/:userId/password-reset',passwordResetLimiter,async(req,res,next)=>{
+ const userId=staffIdSchema.safeParse(req.params.userId);
+ if(!userId.success||userId.data===req.auth.user.id)return res.status(400).json({success:false,message:'Invalid staff password reset request.'});
+ try{
+  const {data:member,error:memberError}=await req.auth.supabase.from('farm_memberships').select('email,role').eq('user_id',userId.data).neq('role','OWNER').maybeSingle();
+  if(memberError)throw memberError;if(!member?.email)return res.status(404).json({success:false,message:'Staff member not found.'});
+  const env=getEnv();
+  const mailer=createClient(env.SUPABASE_URL,env.SUPABASE_PUBLISHABLE_KEY,{auth:{autoRefreshToken:false,persistSession:false,detectSessionInUrl:false}});
+  const {error}=await mailer.auth.resetPasswordForEmail(member.email,{redirectTo:env.SUPABASE_INVITE_REDIRECT_URL});
+  if(error)throw error;
+  return res.json({success:true});
  }catch(error){return next(error);}
 });
 

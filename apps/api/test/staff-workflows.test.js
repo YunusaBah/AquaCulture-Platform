@@ -64,7 +64,8 @@ test('invalid permission keys are rejected before invoking staff RPCs',async()=>
 
 test('invitation acceptance is bound to the authenticated user by the database RPC',async()=>{
  const {client,calls}=fakeSupabase({}, {accept_farm_staff_invitation:{data:farmId,error:null}});
- await withServer(routes.createStaffRouter({authenticate:auth(client,'WORKER')}),async base=>{
+ const admin={auth:{admin:{getUserById:async userId=>({data:{user:{id:userId,app_metadata:{}}},error:null}),updateUserById:async()=>({data:{user:{id:staffId}},error:null})}}};
+ await withServer(routes.createStaffRouter({authenticate:auth(client,'WORKER'),getAdminClient:()=>admin}),async base=>{
   const response=await fetch(`${base}/invitations/accept`,{method:'POST'});
   assert.equal(response.status,200);assert.equal((await response.json()).farmId,farmId);
  });
@@ -73,7 +74,7 @@ test('invitation acceptance is bound to the authenticated user by the database R
 
 test('revoked invitation RPC failure never attaches membership',async()=>{
  const {client,calls}=fakeSupabase({}, {accept_farm_staff_invitation:{data:null,error:{code:'P0002',message:'No valid staff invitation found'}}});
- await withServer(routes.createStaffRouter({authenticate:auth(client,'WORKER')}),async base=>{
+ await withServer(routes.createStaffRouter({authenticate:auth(client,'WORKER'),getAdminClient:()=>{throw new Error('Admin Auth must not be called after the invite is rejected.')}}),async base=>{
   const response=await fetch(`${base}/invitations/accept`,{method:'POST'});
   assert.equal(response.status,404);
  });
@@ -157,4 +158,16 @@ test('worker cannot edit permissions, including their own',async()=>{
   assert.equal(response.status,403);
  });
  assert.equal(calls.some(call=>call.method==='rpc'),false);
+});
+
+test('deactivating staff bans the Supabase Auth account as well as the farm membership',async()=>{
+ const {client,calls}=fakeSupabase({farm_memberships:[ownerMembership]},{set_farm_staff_status:{data:null,error:null}});
+ const authCalls=[];
+ const admin={auth:{admin:{async updateUserById(userId,attributes){authCalls.push({userId,attributes});return {data:{user:{id:userId}},error:null};}}}};
+ await withServer(routes.createStaffRouter({authenticate:auth(client),getAdminClient:()=>admin}),async base=>{
+  const response=await fetch(`${base}/members/${staffId}/status`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({isActive:false})});
+  assert.equal(response.status,200);
+ });
+ assert.deepEqual(authCalls,[{userId:staffId,attributes:{ban_duration:'876000h'}}]);
+ assert.equal(calls.find(call=>call.method==='rpc'&&call.name==='set_farm_staff_status').args.p_is_active,false);
 });

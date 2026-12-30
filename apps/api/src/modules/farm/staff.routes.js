@@ -1,6 +1,6 @@
 const express=require('express');
 const {z}=require('zod');
-const {requireAuth}=require('../../middleware/auth.middleware');
+const {requireAuth,requireIdentity}=require('../../middleware/auth.middleware');
 const {getAdminSupabase}=require('../../config/supabase');
 const {readEnv}=require('../../config/env');
 
@@ -43,16 +43,30 @@ async function attachStaffInvitation(req,invitationId,userId){
  if(error)throw databaseError(error);
 }
 
-function createStaffRouter({authenticate=requireAuth,getAdminClient=getAdminSupabase,getEnv=readEnv}={}){
+function createStaffRouter(options={}){
+const authenticate=options.authenticate||requireAuth;
+const identify=options.identify||(options.authenticate||requireIdentity);
+const getAdminClient=options.getAdminClient||getAdminSupabase;
+const getEnv=options.getEnv||readEnv;
 const router=express.Router();
-router.use(authenticate);
 
-// Invitation acceptance is available to an authenticated invitee without an
-// existing farm membership; the database binds it to the invited auth user.
-router.post('/invitations/accept',async(req,res,next)=>{
- try{const {data,error}=await req.auth.supabase.rpc('accept_farm_staff_invitation');if(error)throw databaseError(error);res.json({success:true,farmId:data});}
+// A valid invitee can reach only this identity-verified route before a staff
+// membership is active. The database binds acceptance to the invitee's Auth ID.
+router.post('/invitations/accept',identify,async(req,res,next)=>{
+ try{
+  const {data,error}=await req.auth.supabase.rpc('accept_farm_staff_invitation');if(error)throw databaseError(error);
+  const admin=getAdminClient();
+  const {data:userResult,error:userError}=await admin.auth.admin.getUserById(req.auth.user.id);
+  if(userError||!userResult?.user)throw Object.assign(new Error('Staff membership was accepted, but account authorization could not be synchronized. Retry this request.'),{status:503,expose:true});
+  if(userResult.user.app_metadata?.platform_role==='PLATFORM_ADMIN')throw Object.assign(new Error('Administrator accounts cannot be registered as staff.'),{status:403,expose:true});
+  const update=await admin.auth.admin.updateUserById(req.auth.user.id,{app_metadata:{...(userResult.user.app_metadata||{}),aquagambia_staff_authorized:true}});
+  if(update.error)throw Object.assign(new Error('Staff membership was accepted, but account authorization could not be synchronized. Retry this request.'),{status:503,expose:true});
+  res.json({success:true,farmId:data});
+ }
  catch(error){next(error.code?databaseError(error):error);}
 });
+
+router.use(authenticate);
 
 router.get('/',async(req,res,next)=>{
  try{
@@ -117,7 +131,7 @@ router.put('/members/:userId/permissions',async(req,res,next)=>{
 router.patch('/members/:userId/status',async(req,res,next)=>{
  const userId=id.safeParse(req.params.userId),parsed=z.object({isActive:z.boolean()}).strict().safeParse(req.body);
  if(!userId.success||!parsed.success)return res.status(400).json({success:false,message:'Invalid staff status update.'});
- try{if(!await owner(req,res))return;const {error}=await req.auth.supabase.rpc('set_farm_staff_status',{p_user_id:userId.data,p_is_active:parsed.data.isActive});if(error)throw databaseError(error);res.json({success:true});}
+ try{if(!await owner(req,res))return;const {error}=await req.auth.supabase.rpc('set_farm_staff_status',{p_user_id:userId.data,p_is_active:parsed.data.isActive});if(error)throw databaseError(error);const authUpdate=await getAdminClient().auth.admin.updateUserById(userId.data,{ban_duration:parsed.data.isActive?'none':'876000h'});if(authUpdate.error)throw Object.assign(new Error('Staff status was saved but sign-in access could not be synchronized. Retry this status action.'),{status:503,expose:true});res.json({success:true});}
  catch(error){next(error.code?databaseError(error):error);}
 });
 

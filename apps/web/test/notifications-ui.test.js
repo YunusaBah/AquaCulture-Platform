@@ -88,20 +88,16 @@ test('farm navigation groups the requested modules and keeps mobile/logout acces
   assert.doesNotMatch(app, /path="\/marketplace|path="\/control/)
 })
 
-test('customer registration validates contact details without email verification and keeps cart/dialog behaviour', () => {
+test('public customer registration is disabled while sign-in and cart behaviour remain available', () => {
   const market = source('pages/MarketplacePage.jsx')
   const api = fs.readFileSync(path.join(import.meta.dirname, '../../../apps/api/src/modules/marketplace/marketplace.routes.js'), 'utf8')
   const farm = source('pages/FarmMarketplace.jsx')
-  assert.match(market, /customer-register/)
+  assert.doesNotMatch(market, /customer-register|Create an account|setAccountMode/)
   assert.match(market, /market-account-overlay/)
   assert.match(market, /market-cart-overlay/)
-  assert.match(market, /Town \/ village/)
-  assert.match(market, /minLength={accountMode==='signup'\?8:1}/)
-  assert.match(market, /exactly 9 Gambian phone digits/)
-  assert.match(api, /email:z\.string\(\)\.trim\(\)\.email\(\)/)
-  assert.match(api, /auth\.admin\.createUser/)
-  assert.match(api, /email_confirm:true/)
-  assert.match(api, /registrationLimiter/)
+  assert.match(market, /Customer sign in/)
+  assert.match(api, /customer-register[^\n]*status\(403\)/)
+  assert.match(fs.readFileSync(path.join(import.meta.dirname, '../../../supabase/config.toml'), 'utf8'), /enable_signup = false/)
   assert.doesNotMatch(market, /supabase\.auth\.signUp|supabase\.auth\.resend|email_confirmed_at|auth\/callback\?next=/)
   assert.match(market, /localStorage\.setItem\(cartKey/)
   assert.match(market, /typeof clone\.animate==='function'/)
@@ -110,4 +106,10 @@ test('customer registration validates contact details without email verification
   assert.match(farm, /images\/complete/)
   assert.match(farm, /removeImage/)
   assert.match(farm, /image\/jpeg,image\/png,image\/webp/)
+})
+
+test('staff cannot request password resets from the farm sign-in screen', () => {
+  const farm = source('pages/FarmPage.jsx')
+  assert.doesNotMatch(farm, /resetPasswordForEmail|Create or reset my password/)
+  assert.match(farm, /Contact the administrator if you need help accessing your account/)
 })

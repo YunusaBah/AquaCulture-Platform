@@ -18,7 +18,9 @@ const cashReversalSchema=z.object({reason:z.string().trim().min(3).max(500),date
 
 async function membership(req){
  const {data,error}=await req.auth.supabase.from('farm_memberships').select('id,farm_id,role,permissions').eq('user_id',req.auth.user.id).eq('is_active',true).maybeSingle();
- if(error)throw error;if(!data)return null;
+ if(error)throw error;
+ if(!data&&req.auth.isPlatformAdmin){const {data:farm,error:farmError}=await req.auth.supabase.from('farms').select('id,status').eq('status','ACTIVE').order('created_at',{ascending:true}).limit(1).maybeSingle();if(farmError)throw farmError;return farm?{id:null,farm_id:farm.id,role:'OWNER',permissions:{},farm}:null;}
+ if(!data)return null;
  const {data:farm,error:farmError}=await req.auth.supabase.from('farms').select('id,status').eq('id',data.farm_id).maybeSingle();
  if(farmError)throw farmError;return farm?{...data,farm}:null;
 }

@@ -5,6 +5,7 @@ const {createApp}=require('../src/app');
 const applicationRoutes=require('../src/modules/applications/application.routes');
 const adminRoutes=require('../src/modules/admin/admin.routes');
 const {requirePlatformAdmin}=require('../src/middleware/platform-admin.middleware');
+process.env.AQUAGAMBIA_ADMIN_EMAIL='aquagambia761@gmail.com';
 
 const applicationId='11111111-1111-4111-8111-111111111111';
 const paymentId='22222222-2222-4222-8222-222222222222';
@@ -108,7 +109,7 @@ test('application status transition rejects an invalid state change',async()=>{
 
 test('platform admin updates an allowed application status through the atomic RPC',async()=>{
  const {client,calls}=fakeClient({}, {rpcResults:{review_farm_application:{data:{id:applicationId,status:'AWAITING_PAYMENT'},error:null}}});
- const router=adminRoutes.createAdminRouter({getAdminClient:()=>client,authenticate:(req,_res,next)=>{req.auth={user:{id:userId,app_metadata:{platform_role:'PLATFORM_ADMIN'}}};next();}});
+ const router=adminRoutes.createAdminRouter({getAdminClient:()=>client,authenticate:(req,_res,next)=>{req.auth={user:{id:userId,email:'aquagambia761@gmail.com',app_metadata:{platform_role:'PLATFORM_ADMIN'}}};next();}});
  await withServer(router,async base=>{
   const response=await fetch(`${base}/applications/${applicationId}/status`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:'AWAITING_PAYMENT'})});
   assert.equal(response.status,200);assert.deepEqual((await response.json()).application,{id:applicationId,status:'AWAITING_PAYMENT'});

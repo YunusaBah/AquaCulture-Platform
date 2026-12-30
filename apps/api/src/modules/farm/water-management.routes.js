@@ -7,12 +7,14 @@ router.use(requireAuth);
 async function membership(req,res,permission){
  const {data,error}=await req.auth.supabase.from('farm_memberships').select('farm_id,role,permissions').eq('user_id',req.auth.user.id).eq('is_active',true).maybeSingle();
  if(error)throw error;
- if(!data){res.status(403).json({success:false,message:'An active farm membership is required.'});return null;}
- if(data.role!=='OWNER'&&data.permissions?.[permission]!==true){res.status(403).json({success:false,message:'Your farm role does not have permission for this operation.'});return null;}
- const {data:farm,error:farmError}=await req.auth.supabase.from('farms').select('status').eq('id',data.farm_id).maybeSingle();
+ let member=data;
+ if(!member&&req.auth.isPlatformAdmin){const {data:farm,error:farmError}=await req.auth.supabase.from('farms').select('id,status').eq('status','ACTIVE').order('created_at',{ascending:true}).limit(1).maybeSingle();if(farmError)throw farmError;if(farm)member={farm_id:farm.id,role:'OWNER',permissions:{},farm};}
+ if(!member){res.status(403).json({success:false,message:'An active farm membership is required.'});return null;}
+ if(member.role!=='OWNER'&&member.permissions?.[permission]!==true){res.status(403).json({success:false,message:'Your farm role does not have permission for this operation.'});return null;}
+ const {data:farm,error:farmError}=await req.auth.supabase.from('farms').select('status').eq('id',member.farm_id).maybeSingle();
  if(farmError)throw farmError;
  if(farm?.status!=='ACTIVE'){res.status(403).json({success:false,message:'The farm is not active.'});return null;}
- return data;
+ return member;
 }
 function handle(next,error){
  if(error.code==='42501')return next(Object.assign(new Error('You do not have permission for this operation.'),{status:403}));

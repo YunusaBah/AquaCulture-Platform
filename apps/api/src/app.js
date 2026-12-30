@@ -14,6 +14,17 @@ const farmStaffRoutes=require('./modules/farm/staff.routes');
 const waterManagementRoutes=require('./modules/farm/water-management.routes');
 const farmDashboardRoutes=require('./modules/farm/dashboard.routes');
 const marketplaceRoutes=require('./modules/marketplace/marketplace.routes');
+function safeDiagnostic(value){
+ if(typeof value!=='string')return undefined;
+ return value.slice(0,500)
+  .replace(/\bBearer\s+[^\s,;]+/gi,'Bearer [redacted]')
+  .replace(/\b(password|access[_ -]?token|refresh[_ -]?token|service[_ -]?role[_ -]?key|secret)\s*[:=]\s*[^\s,;]+/gi,'$1=[redacted]')
+  .replace(/https?:\/\/[^\s"']+/gi,'[url redacted]')
+  .replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g,'[email redacted]');
+}
+function apiErrorStatus(error){
+ return Number.isInteger(error.status)?error.status:['PGRST202','PGRST205'].includes(error.code)?503:500;
+}
 function createApp(){
  const app=express(),env=readEnv();
  // Vercel terminates requests behind one trusted proxy; keep local development direct.
@@ -28,7 +39,7 @@ function createApp(){
  app.use('/api/v1/admin',adminRoutes);app.use('/api/v1/admin',adminPaymentRoutes);app.use('/api/v1/farm',farmRoutes);app.use('/api/v1/farm/staff',farmStaffRoutes);app.use('/api/v1/farm/water',waterManagementRoutes);app.use('/api/v1/farm/dashboard',farmDashboardRoutes);app.use('/api/v1/farm/operations',farmOperationsRoutes);
  app.use('/api/v1/marketplace',marketplaceRoutes);
  app.use((_req,res)=>res.status(404).json({success:false,message:'API endpoint not found'}));
- app.use((error,_req,res,_next)=>{const status=Number.isInteger(error.status)?error.status:500;if(status>=500)console.error('API request failed',{status,code:typeof error.code==='string'?error.code:'INTERNAL',operation:typeof error.operation==='string'?error.operation:'unclassified'});const safeMessages={400:'Request is invalid.',401:'Authentication required.',403:'Access denied.',404:'Resource not found.',409:'Request conflicts with the current state.',413:'Request body is too large.',415:'Unsupported content type.',429:'Too many requests.'};const parserError=typeof error.type==='string'&&['entity.parse.failed','entity.too.large','encoding.unsupported','request.aborted','request.size.invalid'].includes(error.type);const message=error.expose===true&&!parserError?error.message:status>=500?'Internal server error':safeMessages[status]||'Request failed.';res.status(status).json({success:false,message});});
+ app.use((error,_req,res,_next)=>{const status=apiErrorStatus(error);if(status>=500)console.error('API request failed',{status,code:typeof error.code==='string'?error.code:'INTERNAL',operation:typeof error.operation==='string'?error.operation:'unclassified',diagnostic:safeDiagnostic(error.message),details:safeDiagnostic(error.details),hint:safeDiagnostic(error.hint)});const safeMessages={400:'Request is invalid.',401:'Authentication required.',403:'Access denied.',404:'Resource not found.',409:'Request conflicts with the current state.',413:'Request body is too large.',415:'Unsupported content type.',429:'Too many requests.',503:'A required database object is unavailable. Verify the migration and PostgREST schema cache.'};const parserError=typeof error.type==='string'&&['entity.parse.failed','entity.too.large','encoding.unsupported','request.aborted','request.size.invalid'].includes(error.type);const message=['PGRST202','PGRST205'].includes(error.code)?safeMessages[503]:error.expose===true&&!parserError?error.message:status>=500?'Internal server error':safeMessages[status]||'Request failed.';res.status(status).json({success:false,message});});
  return app;
 }
 
@@ -37,3 +48,5 @@ function createApp(){
 const app=createApp();
 module.exports=app;
 module.exports.createApp=createApp;
+module.exports.safeDiagnostic=safeDiagnostic;
+module.exports.apiErrorStatus=apiErrorStatus;

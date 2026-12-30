@@ -1,31 +1,25 @@
 .flow-secondary{display:inline-block;margin:25px 0 0 14px;color:#b5e8fa;text-decoration:underline;text-decoration-color:#ffffff65;text-underline-offset:4px;font-size:.88rem}.flow-secondary:hover{color:#fff}body:has(.cinematic-hero) .site-shell main>section#platform:target{display:block;position:fixed;z-index:20;inset:0;overflow:auto;background:#f7fbf7;padding:20px 12px!important}.site-shell main>section#platform:target .container{padding-top:24px!important}.cinematic-signin:focus-visible,.btn-story-primary:focus-visible,.flow-secondary:focus-visible{outline:3px solid #9ce7ff;outline-offset:4px}
 @media(max-width:760px){.flow-secondary{margin:10px 0 0 8px;font-size:.68rem}.flow-copy .btn-story-primary{margin-top:10px}}
 
-/* Full-width landing navigation, independent of the split hero columns. */
-.site-shell .cinematic-hero>.cinematic-nav{position:fixed;inset:0 0 auto;z-index:10;display:flex;align-items:center;justify-content:space-between;width:100%;padding:10px clamp(16px,4vw,64px);background:rgba(5,28,39,.94);backdrop-filter:blur(12px);border-bottom:1px solid #b5e8fa45;gap:14px}
-.cinematic-nav .cinematic-brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:#fff;min-width:0}
-.cinematic-nav .aquaculture-logo-cinematic{width:clamp(48px,5vw,72px);height:clamp(48px,5vw,72px);border-radius:50%;object-fit:cover;flex-shrink:0}
-.cinematic-nav .cinematic-brand-copy{display:flex;flex-direction:column;align-items:flex-start;line-height:1.2;white-space:nowrap}
-.cinematic-brand-copy strong{font-size:clamp(1rem,2vw,1.45rem);color:#fff}.cinematic-brand-copy sub{font-size:.55em;bottom:-.15em;color:#a6eaff}.cinematic-brand-copy small{font-size:clamp(.65rem,1.2vw,.9rem);color:#c5e8e5;font-weight:500}
-.cinematic-nav .cinematic-nav-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:nowrap}
-.cinematic-nav .cinematic-signin{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 18px;border:1px solid #b9e9e7a0;border-radius:999px;background:#ffffff12;color:#fff;font-weight:700;font-size:.9rem;text-decoration:none}
+/* Compact public navigation stays on one line until a mobile menu is needed. */
+.site-shell .cinematic-hero>.cinematic-nav{position:fixed;inset:0 0 auto;z-index:10;display:flex;align-items:center;justify-content:space-between;width:100%;min-height:62px;padding:6px clamp(16px,2.6vw,38px);background:rgba(5,28,39,.96);backdrop-filter:blur(12px);border-bottom:1px solid #b5e8fa45;gap:clamp(10px,1.5vw,22px)}
+.cinematic-nav .cinematic-brand{display:flex;align-items:center;gap:9px;text-decoration:none;color:#fff;min-width:0;flex:0 0 auto}
+.cinematic-nav .aquaculture-logo-cinematic{width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0}
+.cinematic-nav .cinematic-brand-copy{display:flex;flex-direction:column;align-items:flex-start;line-height:1.15;white-space:nowrap}
+.cinematic-brand-copy strong{font-size:1.12rem;color:#fff}.cinematic-brand-copy sub{font-size:.55em;bottom:-.15em;color:#a6eaff}.cinematic-brand-copy small{font-size:.68rem;color:#c5e8e5;font-weight:500}
+.cinematic-nav .cinematic-nav-actions{display:flex;align-items:center;justify-content:flex-end;gap:clamp(4px,.65vw,9px);flex-wrap:nowrap;min-width:0}
+.cinematic-nav .cinematic-signin{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:34px;padding:6px clamp(7px,.8vw,11px);border:1px solid #b9e9e7a0;border-radius:999px;background:#ffffff12;color:#fff;font-weight:650;font-size:clamp(.68rem,.82vw,.78rem);line-height:1.1;text-decoration:none;white-space:nowrap}
 .cinematic-nav .cinematic-signin:hover{background:#ffffff2b}.cinematic-nav .admin-signin{background:#70d6a2;color:#073c2b;border-color:#70d6a2}
+.cinematic-menu-toggle{display:none;align-items:center;justify-content:center;flex:0 0 38px;width:38px;height:38px;padding:0;border:1px solid #b9e9e7a0;border-radius:50%;background:#ffffff12;color:#fff;font-size:1.2rem}
+.cinematic-menu-toggle:focus-visible,.cinematic-nav .cinematic-signin:focus-visible{outline:3px solid #9ce7ff;outline-offset:3px}
 .story-side .story-flow{padding-top:90px}
-@media(max-width:760px){
- .site-shell .cinematic-hero>.cinematic-nav{flex-wrap:wrap;justify-content:center;padding:8px 12px;gap:7px}
- .cinematic-nav .cinematic-brand{margin-right:auto;gap:8px}
- .cinematic-nav .aquaculture-logo-cinematic{width:42px;height:42px}
- .cinematic-nav .cinematic-brand-copy{display:flex}.cinematic-brand-copy strong{font-size:.98rem}.cinematic-brand-copy small{font-size:.64rem}
- .cinematic-nav .cinematic-nav-actions{width:100%;justify-content:space-between;gap:6px}
- .cinematic-nav .cinematic-signin{flex:1;padding:7px 6px;font-size:.72rem}
- .story-side .story-flow{padding-top:5px}
+@media(max-width:860px){
+ .site-shell .cinematic-hero>.cinematic-nav{min-height:58px;padding:6px 16px;gap:10px}
+ .cinematic-nav .aquaculture-logo-cinematic{width:44px;height:44px}
+ .cinematic-nav .cinematic-brand-copy strong{font-size:1rem}.cinematic-nav .cinematic-brand-copy small{font-size:.62rem}
+ .cinematic-menu-toggle{display:inline-flex}
+ .cinematic-nav .cinematic-nav-actions{display:none;position:absolute;top:calc(100% + 1px);left:0;right:0;flex-direction:column;align-items:stretch;gap:5px;padding:10px 16px 14px;background:rgba(5,28,39,.98);border-bottom:1px solid #b5e8fa45;box-shadow:0 12px 24px #00152240}
+ .cinematic-nav.is-menu-open .cinematic-nav-actions{display:flex}
+ .cinematic-nav .cinematic-signin{justify-content:flex-start;min-height:38px;padding:8px 12px;font-size:.82rem}
 }
-
-@media(max-width:760px){.cinematic-nav .cinematic-brand>span.cinematic-brand-copy{display:flex}}
-
-/* Keep all three actions on a single row, including narrow screens. */
-@media(max-width:760px){
- .site-shell .cinematic-hero>.cinematic-nav{flex-direction:column;align-items:stretch;flex-wrap:nowrap}
- .cinematic-nav .cinematic-nav-actions{display:flex;flex-wrap:nowrap;gap:6px;width:100%}
- .cinematic-nav .cinematic-signin{flex:1;white-space:nowrap;min-width:0;padding:8px 4px;font-size:clamp(.68rem,3vw,.85rem)}
-}
+@media(max-width:380px){.cinematic-nav .cinematic-brand-copy small{display:none}.site-shell .cinematic-hero>.cinematic-nav{padding-inline:12px}}

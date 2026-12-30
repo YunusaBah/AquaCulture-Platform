@@ -8,6 +8,7 @@ const schema = z.object({
  SUPABASE_SECRET_KEY:z.string().optional(),
  SUPABASE_SERVICE_ROLE_KEY:z.string().optional(),
  SUPABASE_INVITE_REDIRECT_URL:z.string().url().optional(),
+ AQUAGAMBIA_ADMIN_EMAIL:z.string().trim().toLowerCase().email().optional(),
 }).superRefine((value,context)=>{
  if(value.NODE_ENV!=='production')return;
  for(const key of ['SUPABASE_URL','SUPABASE_PUBLISHABLE_KEY']){
@@ -19,6 +20,7 @@ const schema = z.object({
  if(!value.SUPABASE_INVITE_REDIRECT_URL){
   context.addIssue({code:'custom',path:['SUPABASE_INVITE_REDIRECT_URL'],message:'is required in production so owner and staff invitations return to the application'});
  }
+ if(!value.AQUAGAMBIA_ADMIN_EMAIL)context.addIssue({code:'custom',path:['AQUAGAMBIA_ADMIN_EMAIL'],message:'is required for administrator authentication'});
  for(const key of ['SUPABASE_URL','SUPABASE_INVITE_REDIRECT_URL']){
   if(!value[key])continue;
   let safe=false;
