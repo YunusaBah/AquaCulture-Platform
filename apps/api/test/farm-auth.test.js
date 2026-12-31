@@ -35,7 +35,7 @@ test('farm profile updates require authentication',async()=>{
 
 test('staff, water management and dashboard routes require authentication',async()=>{
  await withServer(async base=>{
-  const paths=['/staff','/staff/invitations','/staff/invitations/accept','/water/management','/water/change-schedules','/water/changes','/dashboard'];
+  const paths=['/staff','/staff/invitations','/staff/invitations/accept','/water/management','/water/change-schedules','/water/changes','/dashboard','/pond-management/overview','/weight-monitoring','/weight-monitoring/batches/00000000-0000-4000-8000-000000000000'];
   for(const path of paths){
    const response=await fetch(`${base}/api/v1/farm${path}`);
    assert.equal(response.status,401,`${path} should require a bearer token`);

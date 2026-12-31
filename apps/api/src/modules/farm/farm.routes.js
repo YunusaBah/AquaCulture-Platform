@@ -11,9 +11,10 @@ const profileSchema=z.object({
 }).strict();
 const pondSchema=z.object({
  name:z.string().trim().min(1).max(100),
+ establishedOn:z.iso.date().optional(),
  pondType:z.string().trim().max(60).nullable().optional(),
  areaM2:z.number().positive().max(100000000).nullable().optional(),
- capacity:z.number().positive().max(1000000000).nullable().optional(),
+ capacity:z.number().int().positive().max(1000000000).nullable().optional(),
  waterSource:z.string().trim().max(100).nullable().optional(),
  notes:z.string().trim().max(2000).nullable().optional(),
 }).strict();
@@ -39,7 +40,7 @@ async function getMembership(req){
  return {...data,farm};
 }
 function rejectInactiveFarm(res){return res.status(403).json({success:false,code:'FARM_INACTIVE',message:'This farm is suspended or inactive. Contact the Aqua Gambia administrator for assistance.'});}
-function toPond(row){return {id:row.id,name:row.name,pondType:row.pond_type,areaM2:row.area_m2===null?null:Number(row.area_m2),capacity:row.capacity===null?null:Number(row.capacity),waterSource:row.water_source,status:row.status,notes:row.notes,createdAt:row.created_at};}
+function toPond(row){return {id:row.id,pondCode:row.pond_code,name:row.name,establishedOn:row.established_on,pondType:row.pond_type,areaM2:row.area_m2===null?null:Number(row.area_m2),capacity:row.capacity===null?null:Number(row.capacity),waterSource:row.water_source,status:row.status,notes:row.notes,createdAt:row.created_at};}
 function createFarmRouter({authenticate=requireAuth,getAdminClient=getAdminSupabase}={}){
 const router=express.Router();
 router.use(authenticate);
@@ -79,7 +80,7 @@ router.get('/ponds',async(req,res,next)=>{
   const membership=await getMembership(req);
   if(!membership)return res.status(403).json({success:false,message:'An active farm membership is required.'});
   if(membership.farm.status!=='ACTIVE')return rejectInactiveFarm(res);
-  const {data,error}=await req.auth.supabase.from('ponds').select('id,name,pond_type,area_m2,capacity,water_source,status,notes,created_at').eq('farm_id',membership.farm_id).order('created_at',{ascending:false}).limit(200);
+  const {data,error}=await req.auth.supabase.from('ponds').select('id,pond_code,name,established_on,pond_type,area_m2,capacity,water_source,status,notes,created_at').eq('farm_id',membership.farm_id).order('created_at',{ascending:false}).limit(200);
   if(error)throw error;
   return res.json({success:true,ponds:(data||[]).map(toPond)});
  }catch(error){return next(error);}
@@ -94,7 +95,7 @@ router.post('/ponds',async(req,res,next)=>{
   if(membership.farm.status!=='ACTIVE')return rejectInactiveFarm(res);
   if(membership.role!=='OWNER'&&membership.permissions?.['ponds.manage']!==true)return res.status(403).json({success:false,message:'Your farm role cannot manage ponds.'});
   const b=body.data;
-  const {data,error}=await req.auth.supabase.from('ponds').insert({farm_id:membership.farm_id,name:b.name,pond_type:b.pondType??null,area_m2:b.areaM2??null,capacity:b.capacity??null,water_source:b.waterSource??null,notes:b.notes??null,created_by:req.auth.user.id}).select('id,name,pond_type,area_m2,capacity,water_source,status,notes,created_at').single();
+  const {data,error}=await req.auth.supabase.from('ponds').insert({farm_id:membership.farm_id,name:b.name,established_on:b.establishedOn,pond_type:b.pondType??null,area_m2:b.areaM2??null,capacity:b.capacity??null,water_source:b.waterSource??null,notes:b.notes??null,created_by:req.auth.user.id}).select('id,pond_code,name,established_on,pond_type,area_m2,capacity,water_source,status,notes,created_at').single();
   if(error){if(error.code==='23505')return res.status(409).json({success:false,message:'A pond with this name already exists in your farm.'});throw error;}
   const {error:auditError}=await getAdminClient().from('audit_logs').insert({farm_id:membership.farm_id,actor_user_id:req.auth.user.id,action:'POND_CREATED',entity_type:'pond',entity_id:data.id,metadata:{name:data.name}});
   if(auditError)console.error('Pond audit log could not be recorded:',auditError.message);
@@ -110,13 +111,26 @@ router.patch('/ponds/:pondId',async(req,res,next)=>{
   if(!membership)return res.status(403).json({success:false,message:'An active farm membership is required.'});
   if(membership.farm.status!=='ACTIVE')return rejectInactiveFarm(res);
   if(membership.role!=='OWNER'&&membership.permissions?.['ponds.manage']!==true)return res.status(403).json({success:false,message:'Your farm role cannot manage ponds.'});
-  const fields={name:'name',pondType:'pond_type',areaM2:'area_m2',capacity:'capacity',waterSource:'water_source',notes:'notes'};
+  const fields={name:'name',establishedOn:'established_on',pondType:'pond_type',areaM2:'area_m2',capacity:'capacity',waterSource:'water_source',notes:'notes'};
   const update={};for(const [key,value] of Object.entries(body.data))update[fields[key]]=value;
   const {data,error}=await req.auth.supabase.from('ponds').update(update).eq('id',id.data).eq('farm_id',membership.farm_id)
-   .select('id,name,pond_type,area_m2,capacity,water_source,status,notes,created_at').maybeSingle();
-  if(error){if(error.code==='23505')return res.status(409).json({success:false,message:'A pond with this name already exists.'});throw error;}
+   .select('id,pond_code,name,established_on,pond_type,area_m2,capacity,water_source,status,notes,created_at').maybeSingle();
+  if(error){if(error.code==='23505')return res.status(409).json({success:false,message:'A pond with this name already exists.'});if(error.code==='23514')return res.status(400).json({success:false,message:'Pond capacity cannot be lower than its current fish population.'});throw error;}
   if(!data)return res.status(404).json({success:false,message:'Pond not found in this farm.'});
   return res.json({success:true,pond:toPond(data)});
+ }catch(error){return next(error);}
+});
+
+router.delete('/ponds/:pondId',async(req,res,next)=>{
+ const id=z.string().uuid().safeParse(req.params.pondId);if(!id.success)return res.status(400).json({success:false,message:'Invalid pond ID.'});
+ try{
+  const membership=await getMembership(req);if(!membership)return res.status(403).json({success:false,message:'An active farm membership is required.'});
+  if(membership.farm.status!=='ACTIVE')return rejectInactiveFarm(res);
+  if(membership.role!=='OWNER'&&membership.permissions?.['ponds.manage']!==true)return res.status(403).json({success:false,message:'Your farm role cannot manage ponds.'});
+  const {data,error}=await req.auth.supabase.from('ponds').delete().eq('id',id.data).eq('farm_id',membership.farm_id).select('id').maybeSingle();
+  if(error){if(error.code==='23503')return res.status(409).json({success:false,message:'This pond has production or historical records and cannot be deleted.'});throw error;}
+  if(!data)return res.status(404).json({success:false,message:'Pond not found in this farm.'});
+  return res.json({success:true});
  }catch(error){return next(error);}
 });
 

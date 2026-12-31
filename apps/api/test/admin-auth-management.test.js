@@ -26,15 +26,15 @@ test('migration filenames are unique and ordered, and the new retirement migrati
  const versions=files.map(file=>file.slice(0,file.indexOf('_')));
  assert.equal(new Set(versions).size,versions.length,'migration timestamps must be unique');
  assert.deepEqual(versions,[...versions].sort(),'migration timestamps must be ordered');
- assert.equal(files.at(-1),'202701070001_retire_platform_marketplace_access.sql');
+ assert.equal(files.at(-1),'202701080001_pond_weight_monitoring.sql');
  const history=files.map(file=>fs.readFileSync(path.join(directory,file),'utf8')).join('\n');
  const latest=fs.readFileSync(path.join(directory,files.at(-1)),'utf8');
- for(const table of ['farms','farm_memberships','audit_logs','feed_purchase_lots','production_cost_ledger','harvest_events','farm_cash_transactions']){
+ for(const table of ['farms','farm_memberships','ponds','production_batches','batch_weight_observations','batch_weight_samples']){
   assert.match(history,new RegExp(`create table public\\.${table}\\b`),`${table} must exist in the local migration history`);
   assert.match(latest,new RegExp(`public\\.${table}\\b`),`${table} is referenced by the latest migration`);
  }
  assert.match(history,/create type public\.farm_member_role\b/);
- assert.match(latest,/private\.has_farm_cash_permission\(/);
+ assert.match(latest,/private\.has_farm_permission\(/);
 });
 
 async function withServer(router,run){const app=express();app.use(express.json());app.use(router);app.use((error,_req,res,_next)=>res.status(error.status||500).json({success:false,message:error.message}));const server=app.listen(0);await new Promise(resolve=>server.once('listening',resolve));try{return await run(`http://127.0.0.1:${server.address().port}`)}finally{await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()))}}

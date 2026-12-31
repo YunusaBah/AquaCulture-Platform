@@ -41,6 +41,16 @@ test('fish population stays on the overview and is not a separate navigation mod
  assert.match(dashboard,/pond_population/)
 })
 
+test('pond and weight monitoring modules use farm records and expose safe production controls',()=>{
+ const farm=source('pages/FarmPage.jsx'),ponds=source('pages/PondsModule.jsx'),weights=source('pages/WeightMonitoring.jsx')
+ assert.match(farm,/PondsModule call=\{request\}/)
+ assert.match(farm,/WeightMonitoring call=\{request\}/)
+ for(const label of ['Pond ID','Available Capacity','Active Batches','Batch History','Initial Average Weight','Target Harvest Weight'])assert.ok(ponds.includes(label),label)
+ for(const label of ['Average Fish Weight Trend','Total Sample Weight','Individual Fish Weights','Calculated average','Harvest Estimate'])assert.ok(weights.includes(label),label)
+ assert.match(ponds,/batch and starting weight were recorded/)
+ assert.match(weights,/Number of Fish Weighed/)
+})
+
 test('Home overview presents real filtered farm metrics, configured alerts, activity and responsive chart states',()=>{
  const dashboard=source('pages/FarmDashboard.jsx')
  for(const label of ['Fish population','Ponds with fish','Fish stocked','Feed used','Mortality','Stock cost basis','Total income','Total expenses','Cash balance','Estimated live fish population','Income and expenses','Completed batch survival','Configured water quality alerts','Recent farm activity','Daily feed consumption','Mortality trend','Harvest trend','Live fish by pond'])assert.ok(dashboard.includes(label),label)
