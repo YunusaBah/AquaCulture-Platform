@@ -25,6 +25,19 @@ test('public home is the only unauthenticated page and exposes the requested sec
  assert.doesNotMatch(app,/AdminPage|MarketplacePage|applications|marketplace/)
 })
 
+test('public desktop and mobile navigation expose Login without public account creation',()=>{
+ const app=source('App.jsx'),home=source('pages/PublicHome.jsx'),styles=fs.readFileSync(path.join(import.meta.dirname,'../src/public-business.css'),'utf8'),farm=source('pages/FarmPage.jsx')
+ assert.match(home,/<a className="public-nav-login" href="\/farm"[^>]*>Login<\/a>/)
+ assert.match(home,/className=\{`public-nav-links\$\{menuOpen \? ' is-open' : ''\}`\}/)
+ assert.match(home,/tabIndex=\{mobileNavigation && !menuOpen \? -1 : 0\} onClick=\{closeMenu\}>Login/)
+ assert.match(styles,/\.public-nav-links a\.public-nav-login/)
+ assert.match(styles,/@media\(max-width:960px\)\{\.public-nav-links a\.public-nav-login/)
+ assert.match(app,/path="\/farm\/\*" element=\{<FarmPage \/>\}/)
+ assert.match(farm,/supabase\.auth\.signInWithPassword/)
+ assert.doesNotMatch(home,/Sign ?Up|Register|registration|create account/i)
+ assert.doesNotMatch(app,/signup|register|registration/i)
+})
+
 test('private farm workspace uses sign-in and presents one farm dashboard navigation',()=>{
  const farm=source('pages/FarmPage.jsx'),app=source('App.jsx')
  for(const label of ['Home / Overview','Ponds','Pumps & Equipment','Inventory','Fish Transfers','Feeding','Mortality','Water Quality','Cash & Finance','Sales','Harvest','Budgets','Reports','Staff & Access','Website Management'])assert.ok(farm.includes(`label: '${label}'`),label)

@@ -79,6 +79,7 @@ export default function PublicHome() {
     {menuOpen && <button className="public-menu-backdrop" type="button" aria-label="Close navigation menu" onClick={closeMenu} />}
     <div className={`public-nav-links${menuOpen ? ' is-open' : ''}`} id="public-navigation-links" aria-hidden={mobileNavigation && !menuOpen}>
       {links.map(([id, title]) => <a key={id} href={`#${id}`} className={activeSection === id ? 'is-active' : ''} aria-current={activeSection === id ? 'location' : undefined} tabIndex={mobileNavigation && !menuOpen ? -1 : 0} onClick={closeMenu}>{title}</a>)}
+      <a className="public-nav-login" href="/farm" tabIndex={mobileNavigation && !menuOpen ? -1 : 0} onClick={closeMenu}>Login</a>
     </div>
     </div>
     <main>
