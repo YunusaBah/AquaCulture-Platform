@@ -41,6 +41,19 @@ test('fish population stays on the overview and is not a separate navigation mod
  assert.match(dashboard,/pond_population/)
 })
 
+test('Home overview presents real filtered farm metrics, configured alerts, activity and responsive chart states',()=>{
+ const dashboard=source('pages/FarmDashboard.jsx')
+ for(const label of ['Fish population','Ponds with fish','Fish stocked','Feed used','Mortality','Stock cost basis','Total income','Total expenses','Cash balance','Estimated live fish population','Income and expenses','Completed batch survival','Configured water quality alerts','Recent farm activity','Daily feed consumption','Mortality trend','Harvest trend','Live fish by pond'])assert.ok(dashboard.includes(label),label)
+ assert.match(dashboard,/population_trend/)
+ assert.match(dashboard,/cash_performance/)
+ assert.match(dashboard,/batch_survival/)
+ assert.match(dashboard,/call\('\/operations\/activity'\)/)
+ assert.match(dashboard,/call\('\/water\/management'\)/)
+ assert.match(dashboard,/id="dashboard-from"/)
+ assert.match(dashboard,/id="dashboard-to"/)
+ assert.match(dashboard,/id="dashboard-pond"/)
+})
+
 test('farm operation modal retains unsaved field values when reopened',()=>{
  const operations=source('pages/FarmOperations.jsx')
  assert.match(operations,/formDrafts\.current\[activeForm\.key\]/)

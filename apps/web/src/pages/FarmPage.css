@@ -475,3 +475,17 @@ html[data-farm-theme="dark"] .farm-table-state{border-color:#466353;color:#c0d3c
  .farm-shell .farm-mobile-more-menu [data-mobile-module]{touch-action:pan-y}
  .farm-shell .farm-mobile-more-menu .nav-edit-item{touch-action:none}
 }
+
+/* Dashboard overview keeps metric cards and filters compact across viewports. */
+.dashboard-summary-grid{grid-template-columns:repeat(3,minmax(0,1fr));margin-block:18px!important}
+.dashboard-summary-grid article{min-width:0;border-top:3px solid #2e765d}
+.farm-dashboard-filter-actions{display:flex;align-items:end;gap:8px}
+.farm-dashboard-filter-actions .btn{min-height:42px;white-space:nowrap}
+.dashboard-alert-list{list-style:none;margin:0;padding:0}
+.dashboard-alert-list li{display:flex;justify-content:space-between;gap:12px;padding:12px;border-bottom:1px solid #e2ece4}
+.dashboard-alert-list li:last-child{border-bottom:0}
+.dashboard-alert-list strong{color:#9b4d25}
+@media(max-width:900px){.dashboard-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:575px){.farm-dashboard-filter-actions{grid-column:1/-1}.farm-dashboard-filter-actions .btn{flex:1}.dashboard-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-summary-grid article{padding:12px}.dashboard-alert-list li{align-items:flex-start;flex-direction:column;gap:4px}}
+
+.farm-profile-wrap{position:relative}.farm-profile-wrap>summary{list-style:none;cursor:pointer}.farm-profile-wrap>summary::-webkit-details-marker{display:none}.farm-profile-menu{position:absolute;z-index:80;top:calc(100% + 9px);right:0;display:grid;gap:8px;width:min(280px,calc(100vw - 24px));padding:14px;border:1px solid #dcece4;border-radius:14px;background:#fff;color:#17352d;box-shadow:0 16px 42px #102b2030}.farm-profile-menu strong{overflow:hidden;text-overflow:ellipsis}.farm-profile-menu small{color:#687d70}.farm-profile-menu span{color:#2e765d;font-size:.78rem;text-transform:capitalize}.farm-profile-menu button{display:flex;align-items:center;gap:9px;min-height:40px;padding:8px 10px;border:0;border-radius:9px;background:#f2f8f4;color:#17352d;text-align:left}
