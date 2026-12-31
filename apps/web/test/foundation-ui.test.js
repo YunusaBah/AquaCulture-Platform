@@ -77,6 +77,21 @@ test('cash and finance keeps farm ledger summaries and reversals',()=>{
  assert.match(finance,/cash-transactions\/\$\{reversal\.id\}\/reverse/)
 })
 
+test('inventory, feeding, and production costs are distinct farm modules backed by API records',()=>{
+ const farm=source('pages/FarmPage.jsx'),inventory=source('pages/InventoryModule.jsx'),feeding=source('pages/FeedingModule.jsx'),costs=source('pages/ProductionCostsModule.jsx')
+ for(const label of ['Inventory','Feeding','Production Costs'])assert.ok(farm.includes(`label: '${label}'`),label)
+ assert.match(farm,/InventoryModule call=\{request\}/)
+ assert.match(farm,/FeedingModule call=\{request\}/)
+ assert.match(farm,/ProductionCostsModule call=\{request\}/)
+ assert.match(inventory,/resources\/inventory/)
+ assert.match(feeding,/resources\/feeding/)
+ assert.match(feeding,/Add Feed Size/)
+ assert.match(costs,/resources\/production-costs/)
+ assert.match(costs,/operations\/production-costs/)
+ assert.match(costs,/Production Batch Costs/)
+ assert.match(costs,/does not create a Cash/)
+})
+
 test('administrator account and farm membership secure staff management',()=>{
  const staff=source('pages/AdminStaffAccess.jsx'),admin=fs.readFileSync(path.join(import.meta.dirname,'../../../apps/api/src/modules/admin/admin.routes.js'),'utf8')
  assert.match(staff,/Staff &amp; Access/)

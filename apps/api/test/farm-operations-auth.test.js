@@ -28,3 +28,16 @@ test('farm operation writes require authentication before accepting payloads',as
   }
  });
 });
+
+test('new inventory, feeding, and production cost endpoints require authentication',async()=>{
+ await withServer(async base=>{
+  for(const path of ['/inventory','/inventory/00000000-0000-4000-8000-000000000000','/feeding','/feeding/ponds','/feeding/feed-sizes','/production-costs']){
+   const response=await fetch(`${base}/api/v1/farm/resources${path}`);
+   assert.equal(response.status,401,`${path} should require an authenticated farm session`);
+  }
+  for(const [path,method] of [['/inventory','POST'],['/feeding','POST'],['/production-costs','POST']]){
+   const response=await fetch(`${base}/api/v1/farm/resources${path}`,{method,headers:{'Content-Type':'application/json'},body:'{}'});
+   assert.equal(response.status,401,`${method} ${path} must reject unauthenticated writes before processing input`);
+  }
+ });
+});
