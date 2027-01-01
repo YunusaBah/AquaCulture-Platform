@@ -47,3 +47,19 @@ test('administrator workspace initialization is idempotent and creates only the 
  await withServer(router,async base=>{const first=await fetch(`${base}/workspace/initialize`,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});assert.equal(first.status,201);assert.equal((await first.json()).created,true);const second=await fetch(`${base}/workspace/initialize`,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});assert.equal(second.status,200);assert.equal((await second.json()).created,false)});
  assert.deepEqual(calls,['admin_initialize_aqua_gambia_farm']);
 });
+
+test('missing initialization RPC returns a migration-specific error without pretending setup succeeded',async()=>{
+ const userClient={rpc:async name=>{assert.equal(name,'admin_initialize_aqua_gambia_farm');return {data:null,error:{code:'PGRST202'}}}};
+ const admin={from(){return farmQuery([])}};
+ const router=routes.createAdminRouter({authenticate:auth(userClient),authorizeAdmin:(_req,_res,next)=>next(),getAdminClient:()=>admin});
+ await withServer(router,async base=>{const response=await fetch(`${base}/workspace/initialize`,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});assert.equal(response.status,503);assert.match((await response.json()).message,/migration is present/)});
+});
+
+test('an existing single farm is returned without calling initialization again',async()=>{
+ const calls=[];
+ const admin={from(){return farmQuery([{id:farmId,name:'Aqua Gambia',location:'',status:'ACTIVE'}])}};
+ const userClient={rpc:async()=>{calls.push('rpc');return {data:farmId,error:null}}};
+ const router=routes.createAdminRouter({authenticate:auth(userClient),authorizeAdmin:(_req,_res,next)=>next(),getAdminClient:()=>admin});
+ await withServer(router,async base=>{const response=await fetch(`${base}/workspace/initialize`,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});assert.equal(response.status,200);const body=await response.json();assert.equal(body.created,false);assert.equal(body.farm.id,farmId)});
+ assert.deepEqual(calls,[]);
+});

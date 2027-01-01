@@ -26,7 +26,7 @@ test('migration filenames are unique and ordered, and the new retirement migrati
  const versions=files.map(file=>file.slice(0,file.indexOf('_')));
  assert.equal(new Set(versions).size,versions.length,'migration timestamps must be unique');
  assert.deepEqual(versions,[...versions].sort(),'migration timestamps must be ordered');
- assert.equal(files.at(-1),'202701090001_inventory_feeding_production_costs.sql');
+ assert.equal(files.at(-1),'202701110001_harden_single_farm_initialization.sql');
  const history=files.map(file=>fs.readFileSync(path.join(directory,file),'utf8')).join('\n');
  const latest=fs.readFileSync(path.join(directory,files.at(-1)),'utf8');
  const pondWeight=fs.readFileSync(path.join(directory,'202701080001_pond_weight_monitoring.sql'),'utf8');
