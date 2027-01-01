@@ -28,7 +28,7 @@ test('migration filenames are unique and ordered, and the new retirement migrati
  assert.deepEqual(versions,[...versions].sort(),'migration timestamps must be ordered');
  assert.equal(files.at(-1),'202701110001_harden_single_farm_initialization.sql');
  const history=files.map(file=>fs.readFileSync(path.join(directory,file),'utf8')).join('\n');
- const latest=fs.readFileSync(path.join(directory,files.at(-1)),'utf8');
+ const latest=fs.readFileSync(path.join(directory,'202701090001_inventory_feeding_production_costs.sql'),'utf8');
  const pondWeight=fs.readFileSync(path.join(directory,'202701080001_pond_weight_monitoring.sql'),'utf8');
  for(const table of ['farms','farm_memberships','ponds','production_batches','batch_weight_observations','batch_weight_samples']){
   assert.match(history,new RegExp(`create table public\\.${table}\\b`),`${table} must exist in the local migration history`);
