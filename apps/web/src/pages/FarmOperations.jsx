@@ -4,6 +4,9 @@ import { useToast } from '../components/toast-context.js'
 import WaterManagement from './WaterManagement'
 import FarmDashboard from './FarmDashboard'
 import FarmCashFinance from './FarmCashFinance'
+import MortalityModule from './MortalityModule.jsx'
+import WaterQualityModule from './WaterQualityModule.jsx'
+import './MortalityWaterQuality.css'
 
 const farmOperationCache = new Map()
 
@@ -33,6 +36,8 @@ function FarmOperations({ ponds = [], permissions = {}, isOwner = false, activeM
     return cloneElement(node,undefined,formActions(node.props.children,path))
   }
   const pane=(title,description,form)=><section className="farm-card"><div className="farm-card-title"><div><span className="eyebrow">FARM OPERATIONS</span><h2>{title}</h2><p className="text-secondary">{description}</p></div><button className="btn btn-sm btn-outline-success" onClick={()=>void refresh()} disabled={busy} aria-label="Refresh records"><i className="bi bi-arrow-clockwise"/></button></div>{formActions(form)}{activeForm?.tab===tab&&<div className="farm-modal-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)setActiveForm(null)}}><section className="farm-modal-panel farm-operation-modal" role="dialog" aria-modal="true" aria-labelledby="operation-modal-title" onChange={event=>{const formElement=event.target.form;if(!formElement)return;formDrafts.current[activeForm.key]=[...formElement.elements].filter(control=>control.name).map(control=>({name:control.name,type:control.type,value:control.type==='checkbox'||control.type==='radio'?control.checked:control.value}))}} ref={element=>{if(!element||!activeForm)return;const saved=formDrafts.current[activeForm.key];if(!saved)return;for(const control of element.querySelectorAll('input[name],select[name],textarea[name]')){const value=saved.find(item=>item.name===control.name);if(value){if(control.type==='checkbox'||control.type==='radio')control.checked=value.value;else control.value=value.value}}}}><div className="farm-modal-heading"><h3 id="operation-modal-title">{activeForm.title}</h3><button type="button" className="btn-close" aria-label="Close form" onClick={()=>setActiveForm(null)}/></div>{activeForm.element}</section></div>}</section>
+  if(tab==='mortality')return <MortalityModule call={call} ponds={ponds} canRead={can('mortality.read')} canWrite={can('mortality.write')}/>
+  if(tab==='water-quality')return <WaterQualityModule call={call} ponds={ponds} canRead={can('water_quality.read')} canWrite={can('water_quality.write')} canManage={can('water_quality.manage')}/>
   return <section id="operations" className="farm-operations">
     {error&&<div className="alert alert-danger" role="alert">{error}</div>}{notice&&<div className="alert alert-success" role="status">{notice}</div>}{busy&&<div className="small text-secondary mb-2" role="status">Loading farm records…</div>}
     {tab==='dashboard'&&<FarmDashboard call={farmCall} ponds={ponds} financeMode/>}
