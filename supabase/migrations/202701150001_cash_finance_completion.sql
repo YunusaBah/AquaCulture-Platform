@@ -15,7 +15,7 @@ create table public.farm_cash_opening_balances (
  id uuid primary key default gen_random_uuid(),
  farm_id uuid not null unique references public.farms(id) on delete restrict,
  opening_balance numeric(16,2) not null check(opening_balance>=0 and opening_balance<=999999999999.99),
- effective_date date not null check(effective_date<=current_date),
+ effective_date date not null,
  notes text not null default '' check(char_length(notes)<=1000),
  updated_by uuid not null references auth.users(id) on delete restrict,
  updated_at timestamptz not null default now()
@@ -167,7 +167,7 @@ begin
  select m.farm_id into fid from public.farm_memberships m join public.farms f on f.id=m.farm_id
  where m.user_id=auth.uid() and m.is_active and f.status='ACTIVE';
  if fid is null or not private.has_farm_cash_permission(fid,'cash_transactions.write') then raise exception 'Finance write permission required' using errcode='42501';end if;
- if p_type not in ('SUPPLIER','PAYROLL','OTHER') or char_length(trim(coalesce(p_payee,''))) not between 1 and 160
+ if p_type is null or p_type not in ('SUPPLIER','PAYROLL','OTHER') or char_length(trim(coalesce(p_payee,''))) not between 1 and 160
   or char_length(trim(coalesce(p_description,''))) not between 2 and 500 or p_amount is null or p_amount<=0 or p_amount>999999999999.99
   or p_due_date>current_date+interval '20 years' or char_length(coalesce(p_notes,''))>2000 or p_idempotency_key is null then
   raise exception 'Invalid payable details' using errcode='22023';
@@ -189,7 +189,7 @@ begin
  select m.farm_id into fid from public.farm_memberships m join public.farms f on f.id=m.farm_id
  where m.user_id=auth.uid() and m.is_active and f.status='ACTIVE';
  if fid is null or not private.has_farm_cash_permission(fid,'cash_transactions.write') then raise exception 'Finance write permission required' using errcode='42501';end if;
- if p_amount is null or p_amount<=0 or p_paid_at is null or p_paid_at>current_date or p_method not in ('Cash','Bank Transfer','Mobile Money','Other')
+ if p_amount is null or p_amount<=0 or p_paid_at is null or p_paid_at>current_date or p_method is null or p_method not in ('Cash','Bank Transfer','Mobile Money','Other')
   or char_length(coalesce(p_reference,''))>160 or char_length(coalesce(p_notes,''))>2000 or p_idempotency_key is null then
   raise exception 'Invalid payable payment details' using errcode='22023';
  end if;
