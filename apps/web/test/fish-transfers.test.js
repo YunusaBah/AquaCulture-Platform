@@ -1,0 +1,13 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+
+const root=path.join(import.meta.dirname,'..','src','pages')
+const source=name=>fs.readFileSync(path.join(root,name),'utf8')
+
+test('Fish Transfers is a standalone sidebar module with overview, record and history sections',()=>{const farm=source('FarmPage.jsx'),module=source('FishTransfersModule.jsx'),routes=fs.readFileSync(path.join(import.meta.dirname,'..','..','api','src','modules','farm','transfers.routes.js'),'utf8');assert.match(farm,/activeModule==='transfers'&&<FishTransfersModule/);for(const name of ['Overview','Transfer Records','Transfer History'])assert.ok(module.includes(name));assert.match(module,/page:String\(targetPage\)/);assert.match(routes,/get_farm_transfer_records/);assert.match(module,/idempotencyKey:crypto\.randomUUID\(\)/)})
+test('transfer source species comes from the selected batch and cost provenance is visible',()=>{const module=source('FishTransfersModule.jsx');assert.match(module,/sourceBatches=useMemo/);assert.match(module,/Species: <strong>\{sourceBatch\.species_name\}/);assert.match(module,/Production cost moved with fish/);assert.match(module,/destination batch preserves the original cohort link/)})
+test('transfer UI exposes capacity, date, reason, reversal and complete detail states',()=>{const module=source('FishTransfersModule.jsx');for(const value of ['available_capacity','transferredAt','Pond overcrowding','Reverse transfer','Reversal reason','No transfers match these filters.'])assert.ok(module.includes(value),value)})
+test('Cash & Finance separates receipts from obligations and exposes maintenance payment action',()=>{const finance=source('FarmCashFinance.jsx'),equipment=source('FarmEquipmentModule.jsx'),routes=fs.readFileSync(path.join(import.meta.dirname,'..','..','api','src','modules','farm','equipment.routes.js'),'utf8');for(const value of ['Receivables','Payables','Net cash flow','Outstanding receivables','Outstanding payables','cash-obligations'])assert.ok(finance.includes(value),value);assert.match(routes,/record_aqua_equipment_maintenance_with_cash/);assert.match(routes,/maintenance\/:id\/pay/);assert.match(equipment,/maintenance\/\$\{row\.id\}\/pay/)})
+test('asset and recovery integration covers sale payment receipts without additional cash or production costs',()=>{const migration=fs.readFileSync(path.join(import.meta.dirname,'..','..','..','supabase','migrations','202701140001_fish_transfer_audit_and_idempotency.sql'),'utf8');assert.match(migration,/new\.linked_type='SALE_PAYMENT'/);assert.match(migration,/farm_sale\.weight_kg\*payment_ratio/);assert.match(migration,/fish_transfer_revisions/);assert.match(migration,/EQUIPMENT_MAINTENANCE/)})

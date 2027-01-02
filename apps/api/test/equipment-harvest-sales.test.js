@@ -9,11 +9,16 @@ const {createHarvestSalesRouter}=require('../src/modules/farm/harvest-sales.rout
 const root=path.join(__dirname,'../../..')
 
 async function server(router){const app=express();app.use(express.json());app.use('/equipment',router);app.use('/farm',createHarvestSalesRouter({authenticate:(req,_res,next)=>{req.auth={user:{id:'user'},supabase:req.app.locals.client};next()}}));app.use((error,_req,res,_next)=>res.status(error.status||500).json({success:false,message:error.message}));const listener=app.listen(0);await new Promise(resolve=>listener.once('listening',resolve));return {base:`http://127.0.0.1:${listener.address().port}`,close:()=>new Promise(resolve=>listener.close(resolve))}}
-function memberClient(permission='equipment.write'){let calls=[];const supabase={from(name){return {select(){return this},eq(){return this},maybeSingle:async()=>({data:{farm_id:'farm',role:'WORKER',permissions:{[permission]:true,'assets.read':true,'harvest.write':true,'harvest.read':true,'sales.write':true,'sales.read':true},farms:{status:'ACTIVE'}}})}},rpc:async(name,args)=>{calls.push({name,args});return {data:'record-id',error:null}}};return {supabase,calls}}
+function memberClient(permission='equipment.write'){let calls=[];const supabase={from(name){return {select(){return this},eq(){return this},maybeSingle:async()=>({data:{farm_id:'farm',role:'WORKER',permissions:{[permission]:true,'assets.read':true,'cash_transactions.write':true,'harvest.write':true,'harvest.read':true,'sales.write':true,'sales.read':true},farms:{status:'ACTIVE'}}})}},rpc:async(name,args)=>{calls.push({name,args});return {data:'record-id',error:null}}};return {supabase,calls}}
 
 test('equipment registration links the selected existing asset through its operational RPC',async()=>{
  const client=memberClient(),instance=await server(createEquipmentRouter({authenticate(req,_res,next){req.auth={user:{id:'user'},supabase:client.supabase};next()}}))
  try{const response=await fetch(`${instance.base}/equipment`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({assetId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',name:'Pump',category:'Water Pumps',customCategory:'',locationType:'FARM',pondId:null,status:'Operational',installedAt:null,nextMaintenanceAt:null,notes:''})});assert.equal(response.status,201);assert.equal(client.calls[0].name,'set_aqua_equipment');assert.equal(client.calls[0].args.p_asset_id,'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')}finally{await instance.close()}
+})
+
+test('paid equipment maintenance uses the combined maintenance and cash RPC',async()=>{
+ const client=memberClient(),instance=await server(createEquipmentRouter({authenticate(req,_res,next){req.auth={user:{id:'user'},supabase:client.supabase};next()}}))
+ try{const response=await fetch(`${instance.base}/equipment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/maintenance`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({date:'2027-01-01',maintenanceType:'Repair',description:'Pump repair',cost:300,productionExpense:100,paymentStatus:'PAID',nextMaintenanceDate:null,technician:'',notes:'',idempotencyKey:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'})});assert.equal(response.status,201);assert.equal(client.calls[0].name,'record_aqua_equipment_maintenance_with_cash')}finally{await instance.close()}
 })
 
 test('harvest requires actual positive weight and calls the batch-resolving transactional RPC',async()=>{

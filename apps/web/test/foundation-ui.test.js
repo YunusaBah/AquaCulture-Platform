@@ -85,7 +85,7 @@ test('farm operation modal retains unsaved field values when reopened',()=>{
 
 test('cash and finance keeps farm ledger summaries and reversals',()=>{
  const finance=source('pages/FarmCashFinance.jsx')
- assert.match(finance,/Net cash movement/)
+ assert.match(finance,/Net cash flow/)
  assert.match(finance,/not profit/)
  assert.match(finance,/cash-transactions\/\$\{reversal\.id\}\/reverse/)
 })

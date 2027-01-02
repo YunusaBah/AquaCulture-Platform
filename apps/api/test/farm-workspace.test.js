@@ -160,17 +160,17 @@ test('deactivated membership cannot perform farm operations',async()=>{
 test('farm owner can record a validated cross-pond fish transfer through the atomic RPC',async()=>{
  const {client,calls}=fakeSupabase({
   farm_memberships:[{data:member,error:null}],farms:[{data:activeFarm,error:null}],
-  'rpc:record_fish_transfer':{data:'transfer-id',error:null},
+  'rpc:record_fish_transfer_idempotent':{data:'transfer-id',error:null},
  });
  await withServer(operationsRoutes.createOperationsRouter({authenticate:auth(client)}),async base=>{
   const response=await fetch(`${base}/transfers`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
    sourcePondId:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',sourceBatchId:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
    destinationPondId:'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',quantitySent:20,transportLosses:2,
-   transferredAt:'2026-12-21T10:00:00.000Z',reason:'Pond maintenance',observations:'Move before cleaning'
+   transferredAt:'2026-12-21T10:00:00.000Z',reason:'Pond maintenance',observations:'Move before cleaning',idempotencyKey:'ffffffff-ffff-4fff-8fff-ffffffffffff'
   })});
   const body=await response.json();assert.equal(response.status,201);assert.equal(body.id,'transfer-id');
  });
- const rpc=calls.find(call=>call.method==='rpc'&&call.name==='record_fish_transfer');
+ const rpc=calls.find(call=>call.method==='rpc'&&call.name==='record_fish_transfer_idempotent');
  assert.equal(rpc.args.p_quantity_sent,20);assert.equal(rpc.args.p_transport_losses,2);
  assert.equal(rpc.args.p_source_batch_id,'dddddddd-dddd-4ddd-8ddd-dddddddddddd');
 });
@@ -181,7 +181,7 @@ test('fish transfer rejects same source and destination pond before database mut
   const response=await fetch(`${base}/transfers`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
    sourcePondId:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',sourceBatchId:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
    destinationPondId:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',quantitySent:20,transportLosses:0,
-   transferredAt:'2026-12-21T10:00:00.000Z',reason:'Pond maintenance'
+   transferredAt:'2026-12-21T10:00:00.000Z',reason:'Pond maintenance',idempotencyKey:'ffffffff-ffff-4fff-8fff-ffffffffffff'
   })});
   assert.equal(response.status,400);
  });
@@ -209,7 +209,7 @@ test('worker without stocking.write cannot record a fish transfer',async()=>{
   const response=await fetch(`${base}/transfers`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
    sourcePondId:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',sourceBatchId:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
    destinationPondId:'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',quantitySent:20,transportLosses:0,
-   transferredAt:'2026-12-21T10:00:00.000Z',reason:'Pond maintenance'
+   transferredAt:'2026-12-21T10:00:00.000Z',reason:'Pond maintenance',idempotencyKey:'ffffffff-ffff-4fff-8fff-ffffffffffff'
   })});
   assert.equal(response.status,403);
  });
