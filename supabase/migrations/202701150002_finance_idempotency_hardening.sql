@@ -29,7 +29,7 @@ begin
   return existing.id;
  end if;
  insert into public.farm_finance_payables(farm_id,payable_type,payee,description,total_amount,due_date,notes,idempotency_key,created_by)
- values(fid,p_type,trim(p_payee),trim(p_description),p_amount,p_due_date,nullif(normalized_notes,''),p_idempotency_key,auth.uid()) returning id into payable_id;
+ values(fid,p_type,trim(p_payee),trim(p_description),p_amount,p_due_date,normalized_notes,p_idempotency_key,auth.uid()) returning id into payable_id;
  return payable_id;
 end $$;
 revoke all on function public.create_aqua_finance_payable(text,text,text,numeric,date,text,uuid) from public,anon;
