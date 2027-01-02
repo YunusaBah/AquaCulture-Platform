@@ -4,12 +4,9 @@ const express=require('express')
 const {z}=require('zod')
 const {requireAuth}=require('../../middleware/auth.middleware')
 
-const router=express.Router()
 const uuid=z.string().uuid()
 const date=z.iso.date()
 const methods=['Cash','Bank Transfer','Mobile Money','Other']
-router.use(requireAuth)
-
 async function member(req,res,permission){
  const {data,error}=await req.auth.supabase.from('farm_memberships')
   .select('farm_id,role,permissions,farms!inner(status)')
@@ -31,7 +28,10 @@ function fail(error,res,next){
  return next(error)
 }
 
-router.get('/position',async(req,res,next)=>{
+function createFinanceRouter({authenticate=requireAuth}={}){
+ const router=express.Router()
+ router.use(authenticate)
+ router.get('/position',async(req,res,next)=>{
  try{if(!await member(req,res,'cash_transactions.read'))return
   const {data,error}=await req.auth.supabase.rpc('get_aqua_cash_position')
   if(error)throw error
@@ -121,4 +121,8 @@ router.post('/payments/:id/reverse',async(req,res,next)=>{
  }catch(error){return fail(error,res,next)}
 })
 
-module.exports=router
+ return router
+}
+
+module.exports=createFinanceRouter()
+module.exports.createFinanceRouter=createFinanceRouter
