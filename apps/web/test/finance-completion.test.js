@@ -1,8 +1,9 @@
-const test=require('node:test')
-const assert=require('node:assert/strict')
-const fs=require('node:fs')
-const path=require('node:path')
-const root=path.join(__dirname,'..')
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+const root=path.join(path.dirname(fileURLToPath(import.meta.url)),'..')
 
 test('Cash & Finance exposes available cash, audited opening balances, supplier and payroll payables, and grouped reports',()=>{
  const source=fs.readFileSync(path.join(root,'src/pages/FarmCashFinance.jsx'),'utf8')
