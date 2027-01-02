@@ -7,7 +7,7 @@ const {requirePlatformAdmin}=require('../../middleware/platform-admin.middleware
 const {getAdminSupabase}=require('../../config/supabase');
 const {readEnv}=require('../../config/env');
 
-const permissionKeys=['ponds.manage','species.read','species.write','stocking.read','stocking.write','feeding.read','feeding.write','inventory.write','water_quality.read','water_quality.write','water_quality.manage','mortality.read','mortality.write','harvest.read','harvest.write','population.read','population.manage','production_cost.write','reports.read','financial_reports.read','cash_transactions.read','cash_transactions.write','assets.read','assets.write','capital_recovery.manage'];
+const permissionKeys=['ponds.manage','species.read','species.write','stocking.read','stocking.write','feeding.read','feeding.write','inventory.write','water_quality.read','water_quality.write','water_quality.manage','mortality.read','mortality.write','harvest.read','harvest.write','population.read','population.manage','production_cost.write','reports.read','financial_reports.read','cash_transactions.read','cash_transactions.write','assets.read','assets.write','capital_recovery.manage','equipment.read','equipment.write','sales.read','sales.write','customers.manage'];
 const permissionsSchema=z.record(z.string(),z.boolean()).refine(value=>Object.keys(value).every(key=>permissionKeys.includes(key)),'Unknown permission key');
 const staffInviteSchema=z.object({email:z.string().trim().toLowerCase().email().max(254),fullName:z.string().trim().min(2).max(120),role:z.enum(['MANAGER','WORKER']),permissions:permissionsSchema.default({})}).strict();
 const uuidSchema=z.string().uuid();

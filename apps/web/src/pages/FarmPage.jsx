@@ -11,6 +11,9 @@ import InventoryModule from './InventoryModule.jsx'
 import FeedingModule from './FeedingModule.jsx'
 import ProductionCostsModule from './ProductionCostsModule.jsx'
 import AssetDepreciationModule from './AssetDepreciationModule.jsx'
+import FarmEquipmentModule from './FarmEquipmentModule.jsx'
+import HarvestModule from './HarvestModule.jsx'
+import SalesModule from './SalesModule.jsx'
 import './FarmPage.css'
 
 const FarmOperations=lazy(()=>import('./FarmOperations.jsx'))
@@ -21,7 +24,7 @@ const farmNavigation = [
   { id: 'dashboard', label: 'Home / Overview', icon: 'bi-house-door', group: 'HOME' },
   { id: 'ponds', label: 'Ponds', icon: 'bi-water', group: 'FARM OPERATIONS', permission: 'reports.read' },
   { id: 'weight-monitoring', label: 'Weight Monitoring', icon: 'bi-speedometer2', group: 'FARM OPERATIONS', permission: 'reports.read' },
-  { id: 'equipment', label: 'Pumps & Equipment', icon: 'bi-gear', group: 'FARM OPERATIONS', permission: 'ponds.manage' },
+  { id: 'equipment', label: 'Pumps & Equipment', icon: 'bi-gear', group: 'FARM OPERATIONS', permission: 'equipment.read' },
   { id: 'inventory', label: 'Inventory', icon: 'bi-box-seam', group: 'FARM OPERATIONS', permission: 'feeding.read' },
   { id: 'transfers', label: 'Fish Transfers', icon: 'bi-arrow-left-right', group: 'FARM OPERATIONS', permission: 'stocking.read' },
   { id: 'feeding', label: 'Feeding', icon: 'bi-basket2', group: 'FARM OPERATIONS', permission: 'feeding.read' },
@@ -30,7 +33,7 @@ const farmNavigation = [
   { id: 'water-quality', label: 'Water Quality', icon: 'bi-droplet-half', group: 'FARM OPERATIONS', permission: 'water_quality.read' },
   { id: 'finance', label: 'Cash & Finance', icon: 'bi-wallet2', group: 'FINANCE & BUSINESS', permission: 'cash_transactions.read' },
   { id: 'assets', label: 'Assets & Depreciation', icon: 'bi-building-gear', group: 'FINANCE & BUSINESS', permission: 'assets.read' },
-  { id: 'sales', label: 'Sales', icon: 'bi-receipt', group: 'FINANCE & BUSINESS', permission: 'cash_transactions.read' },
+  { id: 'sales', label: 'Sales', icon: 'bi-receipt', group: 'FINANCE & BUSINESS', permission: 'sales.read' },
   { id: 'harvest', label: 'Harvest', icon: 'bi-basket', group: 'FINANCE & BUSINESS', permission: 'harvest.read' },
   { id: 'budgets', label: 'Budgets', icon: 'bi-clipboard-data', group: 'FINANCE & BUSINESS', permission: 'financial_reports.read' },
   { id: 'reports', label: 'Reports', icon: 'bi-file-earmark-bar-graph', group: 'INSIGHTS & REPORTING', permission: 'reports.read' },
@@ -46,7 +49,9 @@ function canSeeFarmModule(item, permissions, isOwner) {
   if (item.id==='inventory'&&permissions['inventory.write']===true) return true
   if (item.id==='production-costs'&&permissions['production_cost.write']===true) return true
   if (item.id==='assets'&&permissions['assets.write']===true) return true
-  if (item.permission.endsWith('.read') && !['financial_reports.read','cash_transactions.read'].includes(item.permission) && permissions['reports.read'] === true) return true
+  if (item.id==='equipment'&&permissions['equipment.write']===true) return true
+  if (item.id==='sales'&&permissions['sales.write']===true) return true
+  if (item.permission.endsWith('.read') && !['financial_reports.read','cash_transactions.read','sales.read','equipment.read'].includes(item.permission) && permissions['reports.read'] === true) return true
   if (item.permission === 'ponds.manage') return permissions['ponds.manage'] === true
   return ['stocking.read','feeding.read','mortality.read','harvest.read'].includes(item.permission) && permissions['financial_reports.read'] === true
 }
@@ -136,11 +141,14 @@ function FarmWorkspace({session}){
    {activeModule==='feeding'&&<FeedingModule call={request} canRecord={workspace.membership.role==='OWNER'||workspace.membership.permissions?.['feeding.write']===true}/>}
    {activeModule==='production-costs'&&<ProductionCostsModule call={request} ponds={ponds} canManage={workspace.membership.role==='OWNER'||workspace.membership.permissions?.['production_cost.write']===true}/>}
    {activeModule==='assets'&&<AssetDepreciationModule request={request} canManage={workspace.membership.role==='OWNER'||workspace.membership.permissions?.['assets.write']===true}/>}
+   {activeModule==='equipment'&&<FarmEquipmentModule request={request} ponds={ponds} canRead={workspace.membership.role==='OWNER'||workspace.membership.permissions?.['equipment.read']===true} canWrite={workspace.membership.role==='OWNER'||workspace.membership.permissions?.['equipment.write']===true} canReadAssets={workspace.membership.role==='OWNER'||workspace.membership.permissions?.['assets.read']===true}/>}
+   {activeModule==='harvest'&&<HarvestModule request={request} ponds={ponds} canRead={workspace.membership.role==='OWNER'||workspace.membership.permissions?.['harvest.read']===true} canWrite={workspace.membership.role==='OWNER'||workspace.membership.permissions?.['harvest.write']===true}/>}
+   {activeModule==='sales'&&<SalesModule request={request} canRead={workspace.membership.role==='OWNER'||workspace.membership.permissions?.['sales.read']===true} canWrite={workspace.membership.role==='OWNER'||workspace.membership.permissions?.['sales.write']===true} canManageCustomers={workspace.membership.role==='OWNER'||workspace.membership.permissions?.['customers.manage']===true} canWriteCash={workspace.membership.role==='OWNER'||workspace.membership.permissions?.['cash_transactions.write']===true}/>}
    {activeModule==='farm-settings'&&workspace.membership.role==='OWNER'&&<section className="farm-card farm-setup"><div className="farm-card-title"><div><span className="eyebrow">FARM SETTINGS</span><h2>Farm profile</h2><p className="text-secondary">Keep your farm identity and contact details up to date.</p></div><button type="button" className="btn btn-success rounded-pill" onClick={()=>setShowProfileForm(true)}><i className="bi bi-pencil-square me-2"/>Edit profile</button></div><div className="table-responsive"><table className="table align-middle farm-data-table"><tbody><tr><th>Farm name</th><td>{profile.name||'—'}</td></tr><tr><th>Location</th><td>{profile.location||'—'}</td></tr><tr><th>Contact email</th><td>{profile.contactEmail||'—'}</td></tr><tr><th>Contact phone</th><td>{profile.contactPhone||'—'}</td></tr></tbody></table></div>{showProfileForm&&<div className="farm-modal-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)setShowProfileForm(false)}}><section className="farm-modal-panel" role="dialog" aria-modal="true" aria-labelledby="farm-profile-modal-title"><div className="farm-modal-heading"><h3 id="farm-profile-modal-title">Edit farm profile</h3><button type="button" className="btn-close" aria-label="Close profile form" onClick={()=>setShowProfileForm(false)}/></div><form onSubmit={saveProfile}><div className="row g-3"><div className="col-md-6"><label className="form-label">Farm name</label><input className="form-control" required minLength="2" maxLength="120" value={profile.name} onChange={e=>setProfile({...profile,name:e.target.value})}/></div><div className="col-md-6"><label className="form-label">Location</label><input className="form-control" required minLength="2" maxLength="160" value={profile.location} onChange={e=>setProfile({...profile,location:e.target.value})}/></div><div className="col-md-6"><label className="form-label">Contact email</label><input className="form-control" type="email" value={profile.contactEmail} onChange={e=>setProfile({...profile,contactEmail:e.target.value})}/></div><div className="col-md-6"><label className="form-label">Contact phone</label><input className="form-control" value={profile.contactPhone} onChange={e=>setProfile({...profile,contactPhone:e.target.value})}/></div></div><button className="btn btn-success rounded-pill px-4 mt-3" disabled={busy}>Save farm profile</button></form></section></div>}</section>}
    {activeModule==='dashboard'&&workspace.farm&&<FarmOperations ponds={ponds} permissions={workspace.membership.permissions} isOwner={workspace.membership.role==='OWNER'} cacheKey={workspace.farm.id} activeModule={activeModule} onModuleChange={selectModule}/>}
    {activeModule==='staff'&&workspace.membership.role==='OWNER'&&<AdminStaffAccess request={adminRequest}/>}
-   {['equipment','budgets','sales','website'].includes(activeModule)&&<section className="farm-card farm-module-placeholder"><span className="eyebrow">AQUA GAMBIA</span><h2>{visibleModules.find(item=>item.id===activeModule)?.label}</h2><p>This workspace section is ready for its dedicated module.</p></section>}
-   {!['overview','ponds','weight-monitoring','dashboard','sales','website','inventory','feeding','production-costs','assets'].includes(activeModule)&&<FarmOperations ponds={ponds} permissions={workspace.membership.permissions} isOwner={workspace.membership.role==='OWNER'} activeModule={activeModule} onModuleChange={selectModule}/>}
+   {['budgets','website'].includes(activeModule)&&<section className="farm-card farm-module-placeholder"><span className="eyebrow">AQUA GAMBIA</span><h2>{visibleModules.find(item=>item.id===activeModule)?.label}</h2><p>This workspace section is ready for its dedicated module.</p></section>}
+   {!['overview','ponds','weight-monitoring','dashboard','sales','harvest','equipment','website','inventory','feeding','production-costs','assets'].includes(activeModule)&&<FarmOperations ponds={ponds} permissions={workspace.membership.permissions} isOwner={workspace.membership.role==='OWNER'} activeModule={activeModule} onModuleChange={selectModule}/>}
   </>}
  </main>
  <MobileFarmNav key={userId} modules={visibleModules} active={activeModule} onSelect={selectModule} onSignOut={signOut}/>
