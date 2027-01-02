@@ -8,6 +8,7 @@ const authRoutes=require('./routes/auth.routes');
 const adminRoutes=require('./modules/admin/admin.routes');
 const farmRoutes=require('./modules/farm/farm.routes');
 const farmOperationsRoutes=require('./modules/farm/operations.routes');
+const farmAssetsRoutes=require('./modules/farm/assets.routes');
 const farmStaffRoutes=require('./modules/farm/staff.routes');
 const waterManagementRoutes=require('./modules/farm/water-management.routes');
 const farmDashboardRoutes=require('./modules/farm/dashboard.routes');
@@ -39,7 +40,7 @@ function createApp(){
  app.use('/api',rateLimit({windowMs:15*60*1000,limit:300,standardHeaders:'draft-8',legacyHeaders:false,validate:{forwardedHeader:false}}));
  app.get('/',(_req,res)=>res.json({success:true,message:'Aqua Gambia API',version:'1.0.0'}));
  app.use('/api/v1/health',healthRoutes);app.use('/api/v1/auth',authRoutes);
- app.use('/api/v1/admin',adminRoutes);app.use('/api/v1/farm',farmRoutes);app.use('/api/v1/farm/resources',resourceManagementRoutes);app.use('/api/v1/farm/staff',farmStaffRoutes);app.use('/api/v1/farm/water',waterManagementRoutes);app.use('/api/v1/farm/dashboard',farmDashboardRoutes);app.use('/api/v1/farm/pond-management',pondManagementRoutes);app.use('/api/v1/farm/weight-monitoring',weightMonitoringRoutes);app.use('/api/v1/farm/operations',farmOperationsRoutes);
+ app.use('/api/v1/admin',adminRoutes);app.use('/api/v1/farm',farmRoutes);app.use('/api/v1/farm/resources',resourceManagementRoutes);app.use('/api/v1/farm/staff',farmStaffRoutes);app.use('/api/v1/farm/water',waterManagementRoutes);app.use('/api/v1/farm/dashboard',farmDashboardRoutes);app.use('/api/v1/farm/pond-management',pondManagementRoutes);app.use('/api/v1/farm/weight-monitoring',weightMonitoringRoutes);app.use('/api/v1/farm/operations',farmOperationsRoutes);app.use('/api/v1/farm/assets',farmAssetsRoutes);
  app.use((_req,res)=>res.status(404).json({success:false,message:'API endpoint not found'}));
  app.use((error,_req,res,_next)=>{const status=apiErrorStatus(error);if(status>=500)console.error('API request failed',{status,code:typeof error.code==='string'?error.code:'INTERNAL',operation:typeof error.operation==='string'?error.operation:'unclassified',diagnostic:safeDiagnostic(error.message),details:safeDiagnostic(error.details),hint:safeDiagnostic(error.hint)});const safeMessages={400:'Request is invalid.',401:'Authentication required.',403:'Access denied.',404:'Resource not found.',409:'Request conflicts with the current state.',413:'Request body is too large.',415:'Unsupported content type.',429:'Too many requests.',503:'A required database object is unavailable. Verify the migration and PostgREST schema cache.'};const parserError=typeof error.type==='string'&&['entity.parse.failed','entity.too.large','encoding.unsupported','request.aborted','request.size.invalid'].includes(error.type);const message=['PGRST202','PGRST205'].includes(error.code)?safeMessages[503]:error.expose===true&&!parserError?error.message:status>=500?'Internal server error':safeMessages[status]||'Request failed.';res.status(status).json({success:false,message});});
  return app;

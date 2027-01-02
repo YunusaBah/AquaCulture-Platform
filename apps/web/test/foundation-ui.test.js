@@ -105,6 +105,17 @@ test('inventory, feeding, and production costs are distinct farm modules backed 
  assert.match(costs,/does not create a Cash/)
 })
 
+test('assets and startup recovery use authenticated farm APIs with real records',()=>{
+ const farm=source('pages/FarmPage.jsx'),assets=source('pages/AssetDepreciationModule.jsx')
+ assert.match(farm,/label: 'Assets & Depreciation'/)
+ assert.match(farm,/AssetDepreciationModule request=\{request\}/)
+ assert.match(assets,/\/assets\/depreciation\/post/)
+ assert.match(assets,/\/assets\/recovery/)
+ for(const label of ['Original asset value','Current book value','Accumulated depreciation','Monthly depreciation','Startup Capital Recovery','Depreciation history','Maintenance history'])assert.ok(assets.includes(label),label)
+ assert.match(assets,/No startup recovery policy has been configured/)
+ assert.doesNotMatch(assets,/mock|sample data|illustrative/i)
+})
+
 test('administrator account and farm membership secure staff management',()=>{
  const staff=source('pages/AdminStaffAccess.jsx'),admin=fs.readFileSync(path.join(import.meta.dirname,'../../../apps/api/src/modules/admin/admin.routes.js'),'utf8')
  assert.match(staff,/Staff &amp; Access/)
